@@ -41,7 +41,8 @@
     document.querySelector('#submit').addEventListener('click', () => {
       const data = new FormData(form); let score = 0;
       QUESTIONS.forEach((item, index) => {
-        const selected = data.get(`q${index}`); const correct = Number(selected) === item.answer;
+        const selected = data.get(`q${index}`);
+        const correct = selected !== null && Number(selected) === item.answer;
         if (correct) score += 1;
         const explanation = document.querySelector(`#e${index}`); explanation.hidden = false;
         explanation.textContent = `${selected === null ? 'Unanswered. ' : correct ? 'Correct. ' : 'Not yet. '}${item.explanation}`;
