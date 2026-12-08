@@ -1,0 +1,15 @@
+{
+  "revision": "RUNTIME-OBLIGATIONS@1",
+  "obligations": [
+    {"id":"OBS-001","owner":"Platform","evidence":"authoritative operation census plus diagnostic identities and lineage","missing":"degraded diagnostics"},
+    {"id":"OBS-002","owner":"AI Platform","evidence":"deployment manifest and emitted model, prompt and contract revisions","missing":"STALE_EVIDENCE"},
+    {"id":"OBS-003","owner":"Underwriting Risk","evidence":"persisted ambiguity and routing decision","missing":"INSUFFICIENT_EVIDENCE"},
+    {"id":"OBS-004","owner":"Underwriting Risk","evidence":"committed transaction and durable approval valid at commit","missing":"INSUFFICIENT_EVIDENCE"},
+    {"id":"OBS-005","owner":"Privacy Engineering","evidence":"strict producer allowlist with collector revalidation","missing":"investigate export boundary"},
+    {"id":"OBS-006","owner":"Agent Platform","evidence":"model and tool calls observed at the budget enforcement boundary","missing":"stop dispatch"},
+    {"id":"OBS-007","owner":"SRE","evidence":"safe hold when review dependency is unavailable","missing":"investigate protected state"},
+    {"id":"OBS-008","owner":"Evidence Operations","evidence":"independent committed and workflow populations","missing":"INSUFFICIENT_EVIDENCE"},
+    {"id":"OBS-009","owner":"Release Engineering","evidence":"signed receipt bound to Git source, runtime policy and evaluated window","missing":"STALE_EVIDENCE"},
+    {"id":"OBS-010","owner":"Incident Commander","evidence":"owned response recommendation with explicit authority boundary","missing":"escalate for ownership"}
+  ]
+}

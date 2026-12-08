@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Git-backed local deployment manifest",
+  "type": "object",
+  "required": [
+    "change_id",
+    "specification_revision",
+    "environment",
+    "release",
+    "model",
+    "prompt",
+    "contract",
+    "delivery",
+    "components"
+  ],
+  "properties": {
+    "components": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "document-service",
+        "ai-service",
+        "review-service",
+        "underwriting-api"
+      ],
+      "properties": {
+        "document-service": {
+          "$ref": "#/$defs/component"
+        },
+        "ai-service": {
+          "$ref": "#/$defs/component"
+        },
+        "review-service": {
+          "$ref": "#/$defs/component"
+        },
+        "underwriting-api": {
+          "$ref": "#/$defs/component"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "component": {
+      "type": "object",
+      "required": [
+        "commit",
+        "artifact"
+      ],
+      "properties": {
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "artifact": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

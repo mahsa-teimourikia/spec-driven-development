@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Window-bound operational receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "payload",
+    "signature"
+  ],
+  "properties": {
+    "signature": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "producer",
+        "deployment",
+        "policy",
+        "window",
+        "expires_ms",
+        "ledger",
+        "observations",
+        "evaluator",
+        "population",
+        "decision",
+        "report_digest",
+        "evidence_id"
+      ],
+      "properties": {
+        "window": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "expires_ms": {
+          "type": "integer"
+        },
+        "decision": {
+          "enum": [
+            "CONFORMANT_WITHIN_OBSERVED_SCOPE",
+            "CONTROL_VIOLATION",
+            "INSUFFICIENT_EVIDENCE",
+            "STALE_EVIDENCE",
+            "QUALITY_DEGRADATION",
+            "INVESTIGATION_REQUIRED"
+          ]
+        },
+        "producer": {
+          "const": "northstar-training-verifier"
+        },
+        "deployment": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "policy": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "ledger": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "observations": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "evaluator": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "report_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "evidence_id": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

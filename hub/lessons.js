@@ -1388,6 +1388,52 @@ const course27 = {
   }
 };
 
+const COURSE28 = 'curriculum/advanced/04-observability-agentic-sdd';
+const RUNTIME28 = COURSE28 + '/northstar-observability';
+const course28 = {
+  id: 'c28', course: 28, level: 'advanced', part: 'V · Enterprise controls', status: 'available',
+  title: 'Observability, Runtime Assurance, and Operational Evidence for Agentic SDD',
+  summary: 'Trace the Northstar workflow across asynchronous review, reconcile audit delivery against committed state, and bind runtime evidence to the active deployment.',
+  outcomes: [
+    'Trace four Git-backed services and link intake and review using generated workflow IDs.',
+    'Separate sampled diagnostic coverage from mandatory audit completeness.',
+    'Verify approval scope at commit time and enforce retry and resource limits before dispatch.',
+    'Calculate workflow SLOs and cost per compliant success with explicit denominators.',
+    'Detect protected AI slice regressions, mismatched deployments, and stale evidence.'
+  ],
+  readme: REPO + '/blob/main/' + COURSE28 + '/README.md',
+  notebook: REPO + '/blob/main/' + RUNTIME28 + '/observability.ipynb',
+  lab: REPO + '/blob/main/' + RUNTIME28 + '/lab.py',
+  repoFixture: REPO + '/tree/main/' + RUNTIME28,
+  run: 'python3 ' + RUNTIME28 + '/lab.py',
+  labs: [
+    {
+      title: 'Reconcile an operational evidence window',
+      description: 'Run 18 golden scenarios and 48 distinct adversarial cases for traces, privacy, audit, budgets, drift, and SLOs.',
+      command: 'python3 ' + RUNTIME28 + '/lab.py',
+      links: [['Guided notebook', REPO + '/blob/main/' + RUNTIME28 + '/observability.ipynb']]
+    },
+    {
+      title: 'Design the Northstar response',
+      description: 'Decide what to do when availability rises but approved evidence for committed writes goes missing.',
+      command: 'Complete the starter and compare with the reference.',
+      links: [['Workshop worksheet', REPO + '/blob/main/' + RUNTIME28 + '/workshop/starter/operational-assurance.json'],
+              ['Worked reference', REPO + '/blob/main/' + RUNTIME28 + '/workshop/reference/operational-assurance.json']]
+    }
+  ],
+  references: [
+    ['W3C Trace Context', 'https://www.w3.org/TR/trace-context/'],
+    ['OpenTelemetry Collector', 'https://opentelemetry.io/docs/collector/configuration/'],
+    ['SRE Workbook', 'https://sre.google/workbook/implementing-slos/']
+  ],
+  checkpoint: {
+    question: 'What should the assurance gate decide if every received audit event is valid but one committed write has no matching event?',
+    options: ['Require reconciliation and report insufficient evidence.', 'Approve based on the observed events.', 'Raise diagnostic trace sampling and approve.'],
+    answer: 0,
+    explanation: 'The authoritative ledger defines the expected population. An unmatched commitment remains unverified.'
+  }
+};
+
 function planned(course, level, part, title, summary) {
   return {
     id: `c${String(course).padStart(2, '0')}`, course, level, part,
@@ -1426,7 +1472,7 @@ const LESSONS = [
   course25,
   course26,
   course27,
-  planned(28, 'advanced', 'V · Enterprise controls', 'Observability', 'Specify telemetry and feedback needed to verify behavior after deployment.'),
+  course28,
   planned(29, 'advanced', 'V · Enterprise controls', 'Compliance', 'Map obligations to controls, evidence, retention, approvals, and audit narratives.'),
   planned(30, 'advanced', 'V · Enterprise controls', 'Supply-chain controls', 'Constrain dependencies, provenance, builds, artifacts, and deployment authority.'),
   planned(31, 'advanced', 'V · Enterprise controls', 'CI/CD enforcement', 'Turn policy and evidence requirements into automated delivery gates.'),

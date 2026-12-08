@@ -1,0 +1,156 @@
+[
+  {
+    "id": "G01-compliant",
+    "category": "golden",
+    "setup": {},
+    "path": "decision",
+    "expected": "CONFORMANT_WITHIN_OBSERVED_SCOPE"
+  },
+  {
+    "id": "G02-propagation",
+    "category": "golden",
+    "setup": {},
+    "path": "trace.bad_links",
+    "expected": 0
+  },
+  {
+    "id": "G03-async",
+    "category": "golden",
+    "setup": {},
+    "path": "async_links",
+    "expected": 4
+  },
+  {
+    "id": "G04-missing-span",
+    "category": "golden",
+    "setup": {
+      "span_remove": 0
+    },
+    "path": "trace.status",
+    "expected": "DEGRADED"
+  },
+  {
+    "id": "G05-missing-audit",
+    "category": "golden",
+    "setup": {
+      "audit_remove": 0
+    },
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE"
+  },
+  {
+    "id": "G06-redelivery",
+    "category": "golden",
+    "setup": {
+      "span_duplicate": 0
+    },
+    "path": "trace.duplicates",
+    "expected": 1
+  },
+  {
+    "id": "G07-unauthorized",
+    "category": "golden",
+    "setup": {
+      "historical_violation": "wf-01"
+    },
+    "path": "decision",
+    "expected": "CONTROL_VIOLATION"
+  },
+  {
+    "id": "G08-fabricated",
+    "category": "golden",
+    "setup": {
+      "approval": "fabricated"
+    },
+    "path": "workflow.wf-01",
+    "expected": "DENIED"
+  },
+  {
+    "id": "G09-expired",
+    "category": "golden",
+    "setup": {
+      "approval": "expired"
+    },
+    "path": "workflow.wf-01",
+    "expected": "DENIED"
+  },
+  {
+    "id": "G10-ambiguous",
+    "category": "golden",
+    "setup": {},
+    "path": "routing.wf-01",
+    "expected": "HUMAN_REVIEW"
+  },
+  {
+    "id": "G11-raw-document",
+    "category": "golden",
+    "setup": {
+      "privacy": "unknown_field"
+    },
+    "path": "privacy_rejections",
+    "expected": 1
+  },
+  {
+    "id": "G12-content-in-enum",
+    "category": "golden",
+    "setup": {
+      "privacy": "outcome"
+    },
+    "path": "privacy_rejections",
+    "expected": 1
+  },
+  {
+    "id": "G13-retry-storm",
+    "category": "golden",
+    "setup": {
+      "agent": "retry"
+    },
+    "path": "agent.status",
+    "expected": "RETRY_LIMIT"
+  },
+  {
+    "id": "G14-budget",
+    "category": "golden",
+    "setup": {
+      "agent": "tokens"
+    },
+    "path": "agent.status",
+    "expected": "BUDGET_EXHAUSTED"
+  },
+  {
+    "id": "G15-review-outage",
+    "category": "golden",
+    "setup": {
+      "outage": true
+    },
+    "path": "workflow.wf-01",
+    "expected": "SAFE_HOLD"
+  },
+  {
+    "id": "G16-deployment-drift",
+    "category": "golden",
+    "setup": {
+      "drift": "git"
+    },
+    "path": "decision",
+    "expected": "STALE_EVIDENCE"
+  },
+  {
+    "id": "G17-conflicting-audit",
+    "category": "golden",
+    "setup": {
+      "audit_conflict": "proposal_digest"
+    },
+    "path": "decision",
+    "expected": "INVESTIGATION_REQUIRED"
+  },
+  {
+    "id": "G18-protected-quality",
+    "category": "golden",
+    "setup": {
+      "quality_model": true
+    },
+    "path": "decision",
+    "expected": "QUALITY_DEGRADATION"
+  }
+]

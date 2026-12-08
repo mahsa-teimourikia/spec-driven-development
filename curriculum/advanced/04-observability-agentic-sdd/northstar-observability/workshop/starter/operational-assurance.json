@@ -1,0 +1,13 @@
+{
+  "scenario": "Availability and aggregate accuracy rise while committed transactions lack approval evidence.",
+  "decisions": {
+    "planes": "TODO",
+    "runtime_obligations": "TODO",
+    "reconciliation": "TODO",
+    "privacy_retention": "TODO",
+    "slo_catalog": "TODO",
+    "ai_agent_observability": "TODO",
+    "incident_routing": "TODO",
+    "rollout": "TODO"
+  }
+}

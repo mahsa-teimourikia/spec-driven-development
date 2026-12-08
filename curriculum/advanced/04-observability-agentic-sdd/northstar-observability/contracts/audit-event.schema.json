@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Authoritative underwriting mutation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "transaction_id",
+    "workflow_id",
+    "proposal_digest",
+    "tenant",
+    "approval_id",
+    "committed_ms",
+    "deployment_digest"
+  ],
+  "properties": {
+    "transaction_id": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "workflow_id": {
+      "type": "string",
+      "pattern": "^wf-[0-9]{2}$"
+    },
+    "proposal_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^tenant-[a-z]+$"
+    },
+    "approval_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9:-]+$"
+    },
+    "deployment_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "committed_ms": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

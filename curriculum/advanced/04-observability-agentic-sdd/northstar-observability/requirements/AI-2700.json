@@ -1,0 +1,11 @@
+{
+  "change_id": "AI-2700",
+  "specification_revision": "AI-2700@1",
+  "environment": "northstar-local",
+  "release": "release-2700",
+  "model": "classifier-approved-v1",
+  "prompt": "classify@3",
+  "contract": "review@3",
+  "window": {"start_ms": 0, "end_ms": 1000},
+  "delivery": {"work_unit": "WU-2700-OBS", "verification": "offline-reference-suite"}
+}

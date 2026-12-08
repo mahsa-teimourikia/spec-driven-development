@@ -1,0 +1,7 @@
+{
+  "subject": "AI-2700@1, local four-service deployment",
+  "producer": "northstar-training-verifier",
+  "populations": ["received workflow ledger", "committed mutations", "expected diagnostic span census", "versioned labelled model observations"],
+  "bindings": ["component Git commits and source hashes", "model, prompt and contract", "policy and evaluator digests", "window and expiry", "ledger and observations"],
+  "excluded_claims": ["production SLO attainment", "representative model quality", "authorization to change production"]
+}

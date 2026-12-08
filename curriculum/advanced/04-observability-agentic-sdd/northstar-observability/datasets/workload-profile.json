@@ -1,0 +1,6 @@
+[
+  {"workflow":"wf-01","received_ms":10,"review_wait_ms":55,"document_type":"LOSS_HISTORY","ambiguous":true,"cost_microdollars":4200},
+  {"workflow":"wf-02","received_ms":180,"review_wait_ms":70,"document_type":"APPLICATION","ambiguous":true,"cost_microdollars":3900},
+  {"workflow":"wf-03","received_ms":350,"review_wait_ms":30,"document_type":"POLICY","ambiguous":false,"cost_microdollars":3200},
+  {"workflow":"wf-04","received_ms":520,"review_wait_ms":25,"document_type":"APPLICATION","ambiguous":false,"cost_microdollars":3100}
+]

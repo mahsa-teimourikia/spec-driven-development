@@ -401,9 +401,13 @@ Course 27 turns testing activity into independently verifiable, specification-tr
 - report metric populations, numerators, denominators, exclusions, and claim limits; and
 - produce a quality decision that stops at `READY_FOR_INTEGRATION_REVIEW` and remains separate from all delivery authority.
 
+## Course 28 outcome
+
+[Course 28](./curriculum/advanced/04-observability-agentic-sdd/README.md) connects approved specifications to runtime behavior through correlated traces, protected audit reconciliation, explicit SLO populations, and deployment-bound receipts. Run the [AI-2700 notebook](curriculum/advanced/04-observability-agentic-sdd/northstar-observability/observability.ipynb) and complete the [staff workshop](curriculum/advanced/04-observability-agentic-sdd/northstar-observability/README.md#staff-workshop).
+
 ## Run locally
 
-Everything in Courses 01–27 is credential-free and uses the Python standard library. Courses 20–22 and 26–27 also invoke the installed Git executable to create isolated local repositories. Course 27 uses SQLite from the standard library for its concurrency exercise; pytest, Hypothesis, and jsonschema are optional extensions.
+The core labs in Courses 01–28 are credential-free and use the Python standard library. Courses 20–22 and 26–28 also use Git. Courses 27–28 use SQLite. Course 28 includes a separate optional local observability stack.
 
 ```bash
 python3 curriculum/beginner/01-why-agentic-coding-changes-pdlc/lab.py
