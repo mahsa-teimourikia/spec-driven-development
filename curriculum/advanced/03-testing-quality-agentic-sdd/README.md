@@ -31,7 +31,7 @@ By the end, you should be able to:
 9. Report metric populations, numerators, denominators, exclusions, and claim boundaries.
 10. Compare probabilistic model versions using explicit populations, per-class metrics, protected slices, unsupported-claim rates, and holdouts.
 11. Select risk-adaptive tests while treating unknown impact as uncertainty rather than no impact.
-12. Produce a quality decision that stops at `READY_FOR_INTEGRATION_REVIEW` and never replaces protected delivery governance.
+12. Produce a quality decision that grants integration-review eligibility only when required evidence passes.
 
 ## Success criteria
 
@@ -297,7 +297,7 @@ Happy-path tests rarely establish safe failure behavior. Inject failures at boun
 
 Assertions should cover state, effect count, retry class, idempotency key, approval consumption, audit evidence, and terminal outcome. “The request eventually succeeded” is too weak.
 
-The Review Service fixture uses SQLite's `PRIMARY KEY` uniqueness and `BEGIN IMMEDIATE` transaction boundary. Two threads submit the same logical operation concurrently: one result is `APPLIED`, the other is `REPLAYED`, and one durable effect exists. Reusing the key with another payload returns `IDEMPOTENCY_CONFLICT`. The fault suite also proves that an interrupted pre-commit transaction leaves zero effects, expired and revoked approvals are rejected, and a review-service outage enters `REVIEW_UNAVAILABLE_SAFE_HOLD`.
+The Review Service fixture uses SQLite's `PRIMARY KEY` uniqueness and `BEGIN IMMEDIATE` transaction boundary. Two threads submit the same logical operation concurrently: one result is `APPLIED`, the other is `REPLAYED`, and one durable effect exists. Reusing the key with another payload returns `IDEMPOTENCY_CONFLICT`. The fault suite interrupts the actual transaction after its insert, verifies that no additional effect is durable, and applies the retry after reopening SQLite. It also checks stale approvals and safe hold during review outage.
 
 SQLite is a teaching boundary, not proof of behavior in another database. A production implementation must re-run the concurrency and rollback obligations against the actual persistence engine and isolation configuration.
 
@@ -325,7 +325,8 @@ Quality evidence becomes stale when any decision-relevant subject changes. Bind 
 ai-service commit
 + review-service commit
 + underwriting-api commit
-+ implementation/revision-set digest
++ source-byte and runtime digests
++ model revision
 + contract digest
 + protected-oracle digest
 + holdout-dataset digest
@@ -338,6 +339,8 @@ ai-service commit
 ```
 
 An evidence ID alone proves nothing. The record must exist, authenticate, match the exact subject, and support the claim.
+
+The [protected test registry](northstar-quality-control/quality_app/test_registry.py) maps each obligation to a test identity, required observations, oracle identity, and oracle digest. The gate reconciles the receipt with that registry and resolves the current Git checkouts independently. The contract drift exercise changes the approved schema in an isolated copy and verifies that the gate stops accepting the original receipt.
 
 ## 15. Flaky tests
 
@@ -395,7 +398,9 @@ The independent portfolio includes:
 7. v1/v2/overfit evaluation on development and protected holdout populations; and
 8. evidence binding to exact commits, contracts, oracles, dataset, suite, policy, producer, and time.
 
-The corrected reference implementation is `CONFORMANT` and stops at `READY_FOR_INTEGRATION_REVIEW`. Proposed `v2` is blocked despite higher classification accuracy. If a protected test is deleted, the decision becomes insufficient; if it is flaky, it requires review; if any participating commit changes after execution, evidence is stale. Course 24 still owns the protected release decision.
+The v1 positive control is `CONFORMANT` and reaches `READY_FOR_INTEGRATION_REVIEW`. The proposed v2 subject runs its own protected holdout evaluation and returns `BLOCKED` with `QUALITY_GATE_NOT_SATISFIED` despite higher classification accuracy. Integration eligibility is also withheld for stale, incomplete, and review-required evidence. Course 24 owns the separate release decision.
+
+The Underwriting API resolves the caller from a trusted session, then verifies the Review Service's durable effect against the tenant, operation, complete proposal, and current approval. The lab uses fixture-owned sessions and approval records to model this trust boundary.
 
 ## 19. Risk-adaptive selection without boundary erosion
 

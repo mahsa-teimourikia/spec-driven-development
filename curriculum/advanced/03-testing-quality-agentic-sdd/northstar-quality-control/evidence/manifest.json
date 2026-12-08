@@ -1,11 +1,11 @@
 {
   "manifest_id": "COURSE27-EVIDENCE-MANIFEST@2",
-  "subject": "AI-2605 exact three-repository revision set",
+  "subject": "AI-2605 proposed v2 model and exact three-repository revision set",
   "specification_revision": "AI-2605@4",
   "policy_version": "QUALITY-POLICY@2",
-  "suite_revision": "NORTHSTAR-QUALITY-SUITE@2",
+  "suite_revision": "NORTHSTAR-QUALITY-SUITE@3",
   "trusted_producers": ["trusted-change-observer-v1", "trusted-quality-ci-v1"],
-  "bound_digests": ["component_commits", "contracts", "protected_oracles", "holdout_dataset", "results", "execution_environment"],
+  "bound_digests": ["component_commits", "loaded_source", "contracts", "registered_tests", "protected_oracles", "holdout_dataset", "results", "execution_environment"],
   "evidence_domains": ["actual_service_behavior", "property_and_metamorphic_populations", "cross_repository_contracts", "sqlite_concurrency", "critical_mutations", "failure_recovery", "ai_evaluation_slices", "evidence_integrity"],
   "excluded_claims": ["production_defect_free", "general_mutation_effectiveness", "production_model_quality", "merge_authorized", "deployment_authorized", "activation_authorized", "legal_compliance"]
 }

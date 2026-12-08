@@ -19,14 +19,15 @@ MUTATION_TO_CHECK = {
 }
 
 
-def execute_mutations(fixture: RevisionFixture) -> list[dict[str, Any]]:
+def execute_mutations(fixture: RevisionFixture, *, model_revision: str, contracts: dict) -> list[dict[str, Any]]:
     outcomes: list[dict[str, Any]] = []
     for mutation_id, expected_check in MUTATION_TO_CHECK.items():
-        behavior = execute_protected_checks(fixture, mutant=mutation_id)
+        options = {"mutant": mutation_id, "model_revision": model_revision}
+        behavior = execute_protected_checks(fixture, contracts=contracts, **options)
         detected = not behavior["checks"][expected_check]
         if mutation_id == "IGNORE_AMBIGUITY":
-            detected = detected and not property_population(fixture, mutant=mutation_id)["passed"]
-            detected = detected and not metamorphic_population(fixture, mutant=mutation_id)["passed"]
+            detected = detected and not property_population(fixture, **options)["passed"]
+            detected = detected and not metamorphic_population(fixture, **options)["passed"]
         outcomes.append(
             {
                 "mutation_id": mutation_id,

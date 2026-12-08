@@ -7,7 +7,7 @@
   "properties": {
     "operation_id": {"type": "string", "minLength": 1},
     "tenant_id": {"type": "string", "minLength": 1},
-    "status": {"enum": ["APPLIED", "REPLAYED", "DENIED", "IDEMPOTENCY_CONFLICT", "APPROVAL_EXPIRED", "APPROVAL_REVOKED"]},
+    "status": {"enum": ["APPLIED", "REPLAYED", "DENIED", "IDEMPOTENCY_CONFLICT", "APPROVAL_EXPIRED", "APPROVAL_REVOKED", "UNAUTHORIZED", "APPROVAL_MISMATCH"]},
     "effect_id": {"type": ["string", "null"]}
   },
   "additionalProperties": false

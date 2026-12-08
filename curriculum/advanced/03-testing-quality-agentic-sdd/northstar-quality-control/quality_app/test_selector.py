@@ -28,12 +28,17 @@ BOUNDARY_MANDATORY = {
 def select_tests(change: dict[str, Any]) -> dict[str, Any]:
     category = str(change.get("category", ""))
     selected = set(STRATEGIES.get(category, set()))
-    for boundary in change.get("protected_boundaries", []):
+    boundaries = set(change.get("protected_boundaries", []))
+    for boundary in boundaries:
         selected.update(BOUNDARY_MANDATORY.get(str(boundary), set()))
-    unknown = bool(change.get("unknown_dependencies"))
+    unknown = bool(
+        category not in STRATEGIES
+        or boundaries.difference(BOUNDARY_MANDATORY)
+        or change.get("unknown_dependencies")
+    )
     return {
         "status": "IMPACT_REVIEW_REQUIRED" if unknown else "READY",
         "selected_kinds": sorted(selected),
-        "mandatory_boundaries": sorted(set(change.get("protected_boundaries", []))),
+        "mandatory_boundaries": sorted(boundaries),
         "unknown_impact_is_no_impact": False,
     }

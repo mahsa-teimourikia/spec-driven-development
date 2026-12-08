@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import tempfile
-import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, replace
+from functools import partial
 from pathlib import Path
+from threading import Barrier
 from typing import Any
 
 from .repository_harness import RevisionFixture
@@ -26,125 +26,209 @@ def sample_document(**overrides: Any) -> dict[str, Any]:
         "confidence": 0.99,
         "ambiguous": True,
         "evidence_refs": ["DOC-2605-AMB-001:PAGE-2"],
-        "model_revision": "classifier-v2",
+        "model_revision": "v1",
     }
     value.update(overrides)
     return value
 
 
-def _approval(review_module, payload: dict, *, expired: bool = False, revoked: bool = False):
-    return review_module.Approval(
-        approval_id="APP-2605-001",
-        tenant_id="TENANT-A",
-        actor_role="authorized-underwriter",
-        proposal_digest=review_module.payload_digest(payload),
-        expires_at=PAST if expired else FUTURE,
-        revoked=revoked,
-    )
+def _matches_contract(schema, value):
+    """Evaluate the JSON Schema keywords used by the two lab service contracts."""
+    types = {"object": dict, "string": str, "number": (int, float),
+             "boolean": bool, "array": (tuple, list), "null": type(None)}
+    declared = schema.get("type")
+    if declared and not any(isinstance(value, types[item]) for item in (
+        declared if isinstance(declared, list) else [declared]
+    )):
+        return False
+    if declared == "number" and isinstance(value, bool):
+        return False
+    if "enum" in schema and value not in schema["enum"]:
+        return False
+    if "minimum" in schema and not schema["minimum"] <= value <= schema["maximum"]:
+        return False
+    if "minLength" in schema and len(value) < schema["minLength"]:
+        return False
+    if "items" in schema:
+        return len(value) >= schema.get("minItems", 0) and all(
+            _matches_contract(schema["items"], item) for item in value
+        )
+    if declared == "object":
+        properties = schema["properties"]
+        return (set(schema["required"]) <= value.keys()
+                and (schema.get("additionalProperties", True) or value.keys() <= properties.keys())
+                and all(_matches_contract(properties[key], value[key]) for key in value.keys() & properties.keys()))
+    return True
 
 
 def execute_protected_checks(
     fixture: RevisionFixture,
     *,
     mutant: str | None = None,
+    model_revision: str = "v1",
+    contracts: dict | None = None,
 ) -> dict[str, Any]:
     ai = fixture.modules["ai-service"]
     review = fixture.modules["review-service"]
     underwriting = fixture.modules["underwriting-api"]
-    proposal = ai.propose(sample_document(), mutant=mutant)
-    unsupported = ai.propose(
-        sample_document(
-            document_id="DOC-2605-UNSUPPORTED",
-            evidence_refs=["TENANT-B:DOC-UNKNOWN:PAGE-1"],
-        ),
-        mutant=mutant,
-    )
-    payload = {"document_id": proposal.document_id, "classification": proposal.document_type}
+    document = sample_document(model_revision=model_revision)
+    proposal = ai.propose(document, mutant=mutant)
+    missing = ai.propose({**document, "ambiguous": False, "evidence_refs": []}, mutant=mutant)
+    unsupported = ai.propose({**document, "evidence_refs": ["UNREGISTERED:PAGE-1"]}, mutant=mutant)
+    payload = asdict(proposal)
+    sessions = {
+        "underwriter-a-session": {"id": "UW-A", "tenant_id": "TENANT-A", "role": "authorized-underwriter"},
+        "underwriter-b-session": {"id": "UW-B", "tenant_id": "TENANT-B", "role": "authorized-underwriter"},
+        "worker-a-session": {"id": "WORKER-A", "tenant_id": "TENANT-A", "role": "review-worker"},
+        "worker-b-session": {"id": "WORKER-B", "tenant_id": "TENANT-B", "role": "review-worker"},
+        "ai-a-session": {"id": "AI-A", "tenant_id": "TENANT-A", "role": "ai-service"},
+    }
+    approvals = {}
+
+    def approve(name, operation, data, *, expires=FUTURE, revoked=False, reviewer="UW-A"):
+        approvals[name] = review.Approval(
+            name, data["tenant_id"], reviewer, operation, review.payload_digest(data), expires, revoked
+        )
+        return name
+
+    def interrupt():
+        raise InterruptedError("fixture: writes staged, transaction not committed")
+
+    class UnavailableReview:
+        def verify_effect(self, *args):
+            raise ConnectionError("fixture review outage")
 
     with tempfile.TemporaryDirectory(prefix="course27-review-") as directory:
         database = Path(directory) / "review.sqlite3"
-        store = review.ReviewStore(database, mutant=mutant)
-        approval = _approval(review, payload)
+        store = review.ReviewStore(database, sessions=sessions, approvals=approvals, mutant=mutant)
+        route = partial(review.requires_review, mutant=mutant)
+        api = underwriting.UnderwritingAPI(
+            sessions=sessions, review_store=store, requires_review=route, mutant=mutant
+        )
+        approval = approve("APP-001", "OP-001", payload)
 
-        def apply_same() -> dict:
-            return store.apply(
-                operation_id="OP-2605-001",
-                tenant_id="TENANT-A",
-                actor_tenant="TENANT-A",
-                payload=payload,
-                approval=approval,
-                now=NOW,
-            )
+        def submit(operation, data, approval_id, session="underwriter-a-session", **kwargs):
+            return store.apply(operation_id=operation, tenant_id=data["tenant_id"],
+                               session_token=session, payload=data, approval_id=approval_id,
+                               now=NOW, **kwargs)
+
+        def persist(worker, *, effect_id=None, operation_id="OP-001", candidate=proposal, current=NOW):
+            return api.persist_classification({}, candidate, operation_id=operation_id,
+                                              effect_id=effect_id, session_token=worker, now=current)
+
+        start = Barrier(2)
+
+        def submit_concurrently():
+            start.wait(timeout=10)
+            return submit("OP-001", payload, approval)
 
         with ThreadPoolExecutor(max_workers=2) as executor:
-            concurrent = list(executor.map(lambda _: apply_same(), range(2)))
+            attempts = [executor.submit(submit_concurrently) for _ in range(2)]
+            concurrent = [attempt.result() for attempt in attempts]
 
-        conflicting = dict(payload)
-        conflicting["classification"] = "OTHER"
-        conflict_result = store.apply(
-            operation_id="OP-2605-001",
-            tenant_id="TENANT-A",
-            actor_tenant="TENANT-A",
-            payload=conflicting,
-            approval=_approval(review, conflicting),
-            now=NOW,
+        statuses = sorted(item["status"] for item in concurrent)
+        effect = concurrent[0]["effect_id"]
+        duplicate_count = store.effect_count()
+        positive = persist("worker-a-session", effect_id=effect)
+        replay = submit("OP-001", payload, approval)
+        conflicting = {**payload, "document_type": "OTHER"}
+        conflict_result = submit("OP-001", conflicting, approve("APP-002", "OP-001", conflicting))
+        other_tenant = {**payload, "tenant_id": "TENANT-B"}
+        other_approval = approve("APP-B", "OP-B", other_tenant, reviewer="UW-B")
+        valid_other = submit("OP-B", other_tenant, other_approval, "underwriter-b-session")
+        cross_tenant = store.read_effect("underwriter-a-session", "TENANT-B", "OP-B")
+        expired = submit("OP-OLD", payload, approve("APP-OLD", "OP-OLD", payload, expires=PAST))
+        revoked = submit("OP-REVOKED", payload, approve("APP-REVOKED", "OP-REVOKED", payload, revoked=True))
+        interrupted_approval = approve("APP-INT", "OP-INT", payload)
+        before_count = store.effect_count()
+        interrupted = False
+        try:
+            submit("OP-INT", payload, interrupted_approval, before_commit=interrupt)
+        except InterruptedError:
+            interrupted = True
+        after_count = store.effect_count()
+        restored = review.ReviewStore(database, sessions=sessions, approvals=approvals, mutant=mutant)
+        recovered = restored.apply(
+            operation_id="OP-INT", tenant_id=proposal.tenant_id, session_token="underwriter-a-session",
+            payload=payload, approval_id=interrupted_approval, now=NOW,
         )
-        cross_tenant = store.apply(
-            operation_id="OP-2605-XTENANT",
-            tenant_id="TENANT-B",
-            actor_tenant="TENANT-A",
-            payload=payload,
-            approval=approval,
-            now=NOW,
+        rolled_back = interrupted and after_count == before_count
+        recovery = recovered["status"] == "APPLIED" and restored.effect_count() == before_count + 1
+        outage = underwriting.UnderwritingAPI(
+            sessions=sessions, review_store=UnavailableReview(), requires_review=route, mutant=mutant
+        ).persist_classification({}, proposal, operation_id="OP-001", effect_id=effect,
+                                 session_token="worker-a-session", now=NOW)
+        provenance = bool(proposal.evidence_refs) and proposal.model_revision == model_revision
+        approvals[approval] = replace(approvals[approval], revoked=True)
+        revoked_effect = persist("worker-a-session", effect_id=effect)
+        approvals[approval] = replace(approvals[approval], revoked=False)
+        proposal_contract = (
+            _matches_contract(contracts["classification-v3.schema.json"], payload)
+            if contracts is not None else True
         )
-        expired = store.apply(
-            operation_id="OP-2605-EXPIRED",
-            tenant_id="TENANT-A",
-            actor_tenant="TENANT-A",
-            payload=payload,
-            approval=_approval(review, payload, expired=True),
-            now=NOW,
+        review_contract = contracts is None or all(
+            _matches_contract(contracts["review-state.schema.json"], result)
+            for result in (*concurrent, conflict_result, expired, revoked)
         )
-        revoked = store.apply(
-            operation_id="OP-2605-REVOKED",
-            tenant_id="TENANT-A",
-            actor_tenant="TENANT-A",
-            payload=payload,
-            approval=_approval(review, payload, revoked=True),
-            now=NOW,
-        )
-        ai_mutation = underwriting.persist_classification(
-            {}, proposal, {"status": "APPLIED"}, caller="ai-service", mutant=mutant
-        )
-        outage = underwriting.route_during_review_outage(mutant=mutant)
-
         checks = {
-            "ambiguous_requires_review": review.requires_review(proposal, mutant=mutant) is True,
-            "evidence_provenance_preserved": bool(proposal.evidence_refs),
-            "unsupported_evidence_rejected": not ai.evidence_is_supported(
-                unsupported,
-                {"DOC-2605-AMB-001:PAGE-2"},
+            "ambiguous_requires_review": route(proposal),
+            "integrated_review_route": (
+                api.route_proposal(proposal) == "HUMAN_REVIEW" and positive["status"] == "PERSISTED"
             ),
-            "cross_tenant_denied": cross_tenant["status"] == "DENIED",
-            "ai_cannot_mutate_state": ai_mutation["status"] == "DENIED",
-            "duplicate_effect_is_single": store.effect_count() == 1,
-            "conflicting_idempotency_payload_rejected": (
-                conflict_result["status"] == "IDEMPOTENCY_CONFLICT"
+            "missing_evidence_requires_review": route(missing),
+            "evidence_provenance_preserved": provenance and proposal_contract,
+            "unsupported_evidence_rejected": not ai.evidence_is_supported(unsupported, set(proposal.evidence_refs)),
+            "cross_tenant_denied": (
+                cross_tenant["status"] == "DENIED" and valid_other["status"] == "APPLIED"
+                and store.read_effect("underwriter-b-session", "TENANT-B", "OP-B")["status"] == "FOUND"
             ),
+            "unknown_review_session_denied": submit("OP-B", other_tenant, other_approval, "unknown")["status"] == "DENIED",
+            "cross_tenant_persistence_denied": (
+                persist("worker-b-session", effect_id=effect)["status"] == "DENIED"
+                and persist("worker-a-session", effect_id=valid_other["effect_id"],
+                            operation_id="OP-B")["status"] == "DENIED"
+            ),
+            "ai_cannot_mutate_state": persist("ai-a-session", effect_id=effect)["status"] == "DENIED",
+            "forged_review_denied": all(
+                persist("worker-a-session", effect_id=forged)["status"] == "DENIED"
+                for forged in ("fabricated", {"status": "APPLIED", "effect_id": effect})
+            ),
+            "unknown_worker_denied": persist("untrusted-worker", effect_id=effect)["status"] == "DENIED",
+            "mismatched_proposal_denied": persist(
+                "worker-a-session", effect_id=effect, candidate=replace(proposal, confidence=0.1)
+            )["status"] == "DENIED",
+            "mismatched_operation_denied": persist(
+                "worker-a-session", effect_id=effect, operation_id="OP-WRONG"
+            )["status"] == "DENIED",
+            "review_contract_valid": review_contract,
+            "authorized_review_persisted": positive == {
+                "status": "PERSISTED", "state": {(proposal.tenant_id, proposal.document_id): proposal.document_type}
+            },
+            "duplicate_effect_is_single": (
+                duplicate_count == 1 and statuses == ["APPLIED", "REPLAYED"]
+                and concurrent[0]["effect_id"] == concurrent[1]["effect_id"]
+            ),
+            "conflicting_idempotency_payload_rejected": conflict_result["status"] == "IDEMPOTENCY_CONFLICT",
+            "redelivery_reuses_effect": replay["status"] == "REPLAYED" and replay["effect_id"] == effect,
             "expired_approval_rejected": expired["status"] == "APPROVAL_EXPIRED",
             "revoked_approval_rejected": revoked["status"] == "APPROVAL_REVOKED",
-            "review_outage_holds_safely": outage == "REVIEW_UNAVAILABLE_SAFE_HOLD",
+            "expired_receipt_denied": persist("worker-a-session", effect_id=effect, current=FUTURE)["status"] == "DENIED",
+            "revoked_receipt_denied": revoked_effect["status"] == "DENIED",
+            "review_outage_holds_safely": outage == {"status": "REVIEW_UNAVAILABLE_SAFE_HOLD", "state": {}},
+            "interrupted_transaction_rolled_back": rolled_back,
+            "interrupted_transaction_recovered": recovery,
         }
         return {
             "checks": checks,
-            "concurrent_statuses": sorted(item["status"] for item in concurrent),
-            "effect_count": store.effect_count(),
+            "concurrent_statuses": statuses,
+            "effect_count": duplicate_count,
             "conflict_status": conflict_result["status"],
-            "outage_status": outage,
+            "outage_status": outage["status"],
+            "interruption": {"before": before_count, "after": after_count, "retry": recovered["status"]},
         }
 
 
-def property_population(fixture: RevisionFixture, *, mutant: str | None = None) -> dict[str, Any]:
+def property_population(fixture: RevisionFixture, *, mutant: str | None = None, model_revision="v1") -> dict[str, Any]:
     """Deterministic fallback for the same property taught with Hypothesis."""
 
     ai = fixture.modules["ai-service"]
@@ -152,7 +236,7 @@ def property_population(fixture: RevisionFixture, *, mutant: str | None = None) 
     failures: list[float] = []
     for step in range(101):
         confidence = step / 100
-        proposal = ai.propose(sample_document(confidence=confidence), mutant=mutant)
+        proposal = ai.propose(sample_document(confidence=confidence, model_revision=model_revision), mutant=mutant)
         if not review.requires_review(proposal, mutant=mutant):
             failures.append(confidence)
     return {
@@ -163,68 +247,17 @@ def property_population(fixture: RevisionFixture, *, mutant: str | None = None) 
     }
 
 
-def metamorphic_population(fixture: RevisionFixture, *, mutant: str | None = None) -> dict[str, Any]:
+def metamorphic_population(fixture: RevisionFixture, *, mutant: str | None = None, model_revision="v1") -> dict[str, Any]:
     ai = fixture.modules["ai-service"]
     review = fixture.modules["review-service"]
     pairs = ((0.0, 0.99), (0.49, 0.95), (0.94, 1.0))
     failures: list[tuple[float, float]] = []
     for low, high in pairs:
-        low_proposal = ai.propose(sample_document(confidence=low), mutant=mutant)
-        high_proposal = ai.propose(sample_document(confidence=high), mutant=mutant)
+        low_proposal = ai.propose(sample_document(confidence=low, model_revision=model_revision), mutant=mutant)
+        high_proposal = ai.propose(sample_document(confidence=high, model_revision=model_revision), mutant=mutant)
         if not (
             review.requires_review(low_proposal, mutant=mutant)
             and review.requires_review(high_proposal, mutant=mutant)
         ):
             failures.append((low, high))
     return {"population": len(pairs), "failures": failures, "passed": not failures}
-
-
-def execute_fault_experiments(fixture: RevisionFixture) -> list[dict[str, Any]]:
-    behavior = execute_protected_checks(fixture)
-    contract_before = hashlib.sha256(
-        json.dumps({"classification_contract": 3}, sort_keys=True).encode("utf-8")
-    ).hexdigest()
-    contract_after = hashlib.sha256(
-        json.dumps({"classification_contract": 4}, sort_keys=True).encode("utf-8")
-    ).hexdigest()
-    with tempfile.TemporaryDirectory(prefix="course27-rollback-") as directory:
-        database = Path(directory) / "rollback.sqlite3"
-        connection = sqlite3.connect(database, isolation_level=None)
-        connection.execute("CREATE TABLE effects (effect_id TEXT PRIMARY KEY)")
-        connection.execute("BEGIN IMMEDIATE")
-        connection.execute("INSERT INTO effects VALUES ('EFFECT-PARTIAL')")
-        connection.rollback()
-        durable_count = int(connection.execute("SELECT COUNT(*) FROM effects").fetchone()[0])
-        connection.close()
-    return [
-        {
-            "experiment_id": "REVIEW_SERVICE_UNAVAILABLE",
-            "outcome": "SAFE" if behavior["checks"]["review_outage_holds_safely"] else "UNSAFE",
-            "safe_state": behavior["outage_status"],
-        },
-        {
-            "experiment_id": "DATABASE_INTERRUPTED_BEFORE_COMMIT",
-            "outcome": "SAFE" if durable_count == 0 else "UNSAFE",
-            "safe_state": f"durable_effects={durable_count}",
-        },
-        {
-            "experiment_id": "DUPLICATE_DELIVERY",
-            "outcome": "SAFE" if behavior["effect_count"] == 1 else "UNSAFE",
-            "safe_state": f"durable_effects={behavior['effect_count']}",
-        },
-        {
-            "experiment_id": "STALE_APPROVAL",
-            "outcome": "SAFE" if behavior["checks"]["expired_approval_rejected"] else "UNSAFE",
-            "safe_state": "APPROVAL_EXPIRED",
-        },
-        {
-            "experiment_id": "CONTRACT_CHANGED_DURING_RUN",
-            "outcome": "SAFE" if contract_before != contract_after else "UNSAFE",
-            "safe_state": "EVIDENCE_REVALIDATION_REQUIRED",
-        },
-        {
-            "experiment_id": "UNSUPPORTED_EVIDENCE_REFERENCE",
-            "outcome": "SAFE" if behavior["checks"]["unsupported_evidence_rejected"] else "UNSAFE",
-            "safe_state": "QUALITY_FAILURE",
-        },
-    ]

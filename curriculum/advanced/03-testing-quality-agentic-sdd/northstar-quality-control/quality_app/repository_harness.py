@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-import importlib.util
+import hashlib
 import os
-import shutil
+import platform
+import re
+import sqlite3
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -12,6 +14,7 @@ from pathlib import Path
 from types import ModuleType
 
 from .models import QualityError
+from .registry import digest_payload
 
 
 SERVICES = ("ai-service", "review-service", "underwriting-api")
@@ -31,6 +34,35 @@ class RevisionFixture:
     repositories: dict[str, Path]
     commits: dict[str, str]
     modules: dict[str, ModuleType]
+    artifact: dict
+
+    def resolve(self) -> dict:
+        """Read current Git and execution inputs through the trusted repository map."""
+        components = {}
+        for service in SERVICES:
+            repository = self.repositories[service]
+            if not repository_is_clean(self, service):
+                raise QualityError("EXECUTION_WORKSPACE_DIRTY", service)
+            revision = _git(repository, "rev-parse", "--verify", "HEAD^{commit}")
+            if revision != self.commits[service]:
+                raise QualityError("EXECUTION_REVISION_CHANGED", service)
+            blob = _git(repository, "rev-parse", f"{revision}:service.py")
+            source = (repository / "service.py").read_bytes()
+            git_blob = hashlib.sha1(f"blob {len(source)}\0".encode() + source).hexdigest()
+            if blob != git_blob:
+                raise QualityError("EXECUTION_BYTES_MISMATCH", service)
+            components[service] = {
+                "commit": revision,
+                "source_digest": hashlib.sha256(source).hexdigest(),
+            }
+        return {
+            "components": components,
+            "environment_digest": digest_payload({
+                "python": sys.version,
+                "sqlite": sqlite3.sqlite_version,
+                "os": platform.system(),
+            }),
+        }
 
 
 def _git(repository: Path, *arguments: str) -> str:
@@ -50,14 +82,15 @@ def _git(repository: Path, *arguments: str) -> str:
     return result.stdout.strip()
 
 
-def _load_module(name: str, path: Path) -> ModuleType:
-    module_name = "course27_" + name.replace("-", "_")
-    specification = importlib.util.spec_from_file_location(module_name, path)
-    if specification is None or specification.loader is None:
-        raise QualityError("SERVICE_IMPORT_FAILED", str(path))
-    module = importlib.util.module_from_spec(specification)
+def _load_module(name: str, path: Path, source_digest: str) -> ModuleType:
+    source = path.read_bytes()
+    if hashlib.sha256(source).hexdigest() != source_digest:
+        raise QualityError("EXECUTION_BYTES_MISMATCH", name)
+    module_name = "course27_" + name.replace("-", "_") + "_" + source_digest[:12]
+    module = ModuleType(module_name)
+    module.__file__ = str(path)
     sys.modules[module_name] = module
-    specification.loader.exec_module(module)
+    exec(compile(source, str(path), "exec"), module.__dict__)
     return module
 
 
@@ -71,22 +104,30 @@ def create_revision_fixture(course_root: Path, workspace: Path) -> RevisionFixtu
     for service in SERVICES:
         source = source_root / service
         target = workspace / service
-        shutil.copytree(source, target)
-        _git(target, "init", "--quiet", "--initial-branch=main")
+        target.mkdir()
+        (target / "service.py").write_bytes((source / "service.py").read_bytes())
+        _git(target, "init", "--quiet", "--object-format=sha1", "--initial-branch=main")
         _git(target, "add", "service.py")
-        _git(target, "commit", "--quiet", "-m", "Northstar AI-2605 fixture")
+        _git(target, "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Northstar AI-2605 fixture")
         revision = _git(target, "rev-parse", "HEAD")
-        if len(revision) != 40:
+        if not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise QualityError("GIT_REVISION_INVALID", service)
+        _git(target, "checkout", "--quiet", "--detach", revision)
         repositories[service] = target
         commits[service] = revision
-        modules[service] = _load_module(service, target / "service.py")
-    return RevisionFixture(
+    fixture = RevisionFixture(
         root=workspace,
         repositories=repositories,
         commits=commits,
         modules=modules,
+        artifact={},
     )
+    fixture.artifact.update(fixture.resolve())
+    for service, target in repositories.items():
+        modules[service] = _load_module(
+            service, target / "service.py", fixture.artifact["components"][service]["source_digest"]
+        )
+    return fixture
 
 
 def dirty_repository(fixture: RevisionFixture, service: str) -> None:

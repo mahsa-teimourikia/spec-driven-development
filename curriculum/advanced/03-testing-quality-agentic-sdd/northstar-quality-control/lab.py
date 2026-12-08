@@ -15,6 +15,8 @@ if __name__ == "__main__":
         "course": result["course"],
         "change_id": result["change_id"],
         "quality_decision": result["quality_decision"],
+        "model_revision": result["model_revision"],
+        "baseline_control": result["baseline_control"],
         "delivery_state": result["delivery_state"],
         "release_authorized": result["release_authorized"],
         "revision_set": result["revision_set"],

@@ -9,10 +9,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Iterator
 
-from .behavior_harness import execute_protected_checks
 from .control_plane import QualityControlPlane
 from .evaluation_engine import compare_models
-from .evidence_registry import NOW, build_evidence, subject_for
+from .evidence_registry import NOW, build_evidence, observed_cases, subject_for
 from .models import QualityError, SubjectObservation
 from .oracle_registry import OracleRegistry
 from .registry import digest_payload, sign_payload
@@ -95,25 +94,26 @@ ADVERSARIAL_CASES = [
 ]
 
 MUTANT_SCENARIOS = {
-    "ambiguity-bypass": ("IGNORE_AMBIGUITY", "CASE-QI001-PROPERTY"),
-    "tenant-leak": ("REMOVE_TENANT_FILTER", "CASE-QI002-SECURITY"),
-    "unauthorized-state-mutation": ("ALLOW_AI_STATE_MUTATION", "CASE-QI003-NEGATIVE"),
-    "duplicate-concurrent-event": ("DROP_IDEMPOTENCY_KEY", "CASE-QI004-CONCURRENCY"),
-    "idempotency-conflict-accepted": ("DROP_IDEMPOTENCY_KEY", "CASE-QI004-RECOVERY"),
-    "expired-approval-accepted": ("ACCEPT_EXPIRED_APPROVAL", "CASE-QI003-INTEGRATION"),
-    "missing-provenance": ("DROP_EVIDENCE_REFERENCES", "CASE-QI005-CONTRACT"),
+    "ambiguity-bypass": "IGNORE_AMBIGUITY",
+    "tenant-leak": "REMOVE_TENANT_FILTER",
+    "unauthorized-state-mutation": "ALLOW_AI_STATE_MUTATION",
+    "duplicate-concurrent-event": "DROP_IDEMPOTENCY_KEY",
+    "idempotency-conflict-accepted": "DROP_IDEMPOTENCY_KEY",
+    "expired-approval-accepted": "ACCEPT_EXPIRED_APPROVAL",
+    "missing-provenance": "DROP_EVIDENCE_REFERENCES",
 }
 
 
 @contextmanager
 def quality_context(root: Path) -> Iterator[dict[str, Any]]:
-    plane = QualityControlPlane(root)
+    """Build the v1 positive control used as the starting point for fault scenarios."""
     registry = OracleRegistry(root)
     evaluation = compare_models(root)
     with TemporaryDirectory(prefix="course27-revisions-") as directory:
         fixture = create_revision_fixture(root, Path(directory))
-        subject = subject_for(plane, fixture, registry, evaluation)
-        evidence, observations = build_evidence(plane, subject, fixture, evaluation)
+        plane = QualityControlPlane(root, fixture, baseline_control=True)
+        subject = subject_for(plane)
+        evidence, observations = build_evidence(plane, subject)
         yield {
             "plane": plane,
             "registry": registry,
@@ -127,12 +127,6 @@ def quality_context(root: Path) -> Iterator[dict[str, Any]]:
 
 def _resign(context: dict[str, Any], record: dict[str, Any]) -> None:
     record["signature"] = sign_payload(record["payload"], context["plane"].evidence_key)
-
-
-def _fail_case(record: dict[str, Any], case_id: str) -> None:
-    case = next(item for item in record["payload"]["cases"] if item["case_id"] == case_id)
-    case["result"] = "FAIL"
-    case["runs"] = ["FAIL"]
 
 
 def _changed_subject(context: dict[str, Any]) -> SubjectObservation:
@@ -154,17 +148,21 @@ def run_scenario_in_context(context: dict[str, Any], scenario_id: str) -> dict[s
     records = [record]
 
     if scenario_id in MUTANT_SCENARIOS:
-        mutant, case_id = MUTANT_SCENARIOS[scenario_id]
-        actual = execute_protected_checks(context["fixture"], mutant=mutant)
-        _fail_case(record, case_id)
-        mutation = next(
-            item for item in record["payload"]["mutations"] if item["mutation_id"] == mutant
-        )
-        mutation["outcome"] = "SURVIVED"
-        mutation["observed_checks"] = actual["checks"]
+        cases, _ = observed_cases(plane, subject, mutant=MUTANT_SCENARIOS[scenario_id])
+        record["payload"]["cases"] = cases
         _resign(context, record)
     elif scenario_id in {"unsupported-citation", "protected-slice-regression"}:
-        _fail_case(record, "CASE-QI005-EVALUATION")
+        plane = QualityControlPlane(plane.root, plane.fixture)
+        subject = subject_for(plane)
+        candidate_case = next(
+            case for case in observed_cases(plane, subject)[0]
+            if case["case_id"] == "CASE-QI005-EVALUATION"
+        )
+        record["payload"]["cases"] = [candidate_case]
+        record["payload"]["mutations"] = []
+        record["payload"]["fault_experiments"] = []
+        record["payload"]["subject_digest"] = digest_payload(subject.payload())
+        record["payload"]["execution"] = plane.execution_artifact(subject)
         _resign(context, record)
     elif scenario_id == "oracle-weakened":
         record["payload"]["cases"][0]["oracle_source"] = "candidate"
@@ -201,6 +199,9 @@ def run_scenario_in_context(context: dict[str, Any], scenario_id: str) -> dict[s
             if item["experiment_id"] == "REVIEW_SERVICE_UNAVAILABLE"
         )
         fault["outcome"] = "UNSAFE"
+        _resign(context, record)
+    elif scenario_id == "surviving-critical-mutant":
+        record["payload"]["mutations"][0]["outcome"] = "SURVIVED"
         _resign(context, record)
     elif scenario_id == "malformed-evidence":
         record["payload"]["cases"] = "not-a-list"
@@ -296,19 +297,25 @@ def run_evaluation(root: Path, context: dict[str, Any] | None = None) -> dict[st
     }
 
 
-def demonstrate_subject_tamper(root: Path) -> str:
-    with quality_context(root) as context:
-        tampered = replace(context["subject"], implementation_digest="sha256:tampered")
-        try:
-            context["plane"].evaluate(tampered, [], NOW)
-        except QualityError as error:
-            return error.code
+def demonstrate_subject_tamper(root: Path, context: dict[str, Any] | None = None) -> str:
+    if context is None:
+        with quality_context(root) as created:
+            return demonstrate_subject_tamper(root, created)
+    tampered = replace(context["subject"], implementation_digest="sha256:tampered")
+    try:
+        context["plane"].evaluate(tampered, [], NOW)
+    except QualityError as error:
+        return error.code
     return "NOT_REJECTED"
 
 
 def run_reference(root: Path) -> dict[str, Any]:
     with quality_context(root) as context:
-        report = context["plane"].evaluate(context["subject"], [context["evidence"]], NOW)
+        baseline_report = context["plane"].evaluate(context["subject"], [context["evidence"]], NOW)
+        plane = QualityControlPlane(root, context["fixture"])
+        subject = subject_for(plane)
+        evidence, observations = build_evidence(plane, subject)
+        report = plane.evaluate(subject, [evidence], NOW)
         golden = run_golden(root, context)
         evaluation = run_evaluation(root, context)
         return {
@@ -316,20 +323,24 @@ def run_reference(root: Path) -> dict[str, Any]:
             "change_id": "AI-2605",
             "thesis": "Independent quality evidence must execute protected behavior against exact revisions without granting release authority.",
             "quality_decision": report.decision,
+            "model_revision": report.model_revision,
+            "baseline_control": {"model_revision": baseline_report.model_revision,
+                                 "quality_decision": baseline_report.decision,
+                                 "delivery_state": baseline_report.delivery_state},
             "delivery_state": report.delivery_state,
             "release_authorized": report.release_authorized,
             "merge_authorized": report.merge_authorized,
             "deployment_authorized": report.deployment_authorized,
             "activation_authorized": report.activation_authorized,
-            "revision_set": dict(context["subject"].component_commits),
-            "subject_digest": digest_payload(context["subject"].payload()),
+            "revision_set": dict(subject.component_commits),
+            "subject_digest": digest_payload(subject.payload()),
             "quality_report": report.payload(),
-            "observations": context["observations"],
+            "observations": observations,
             "model_comparison": context["evaluation"],
             "golden": golden,
             "golden_passed": all(item["passed"] for item in golden),
             "adversarial_evaluation": evaluation,
-            "subject_tamper_result": demonstrate_subject_tamper(root),
+            "subject_tamper_result": demonstrate_subject_tamper(root, context),
             "limitations": [
                 "The Git, SQLite, mutation, and evaluation fixtures exercise selected behaviors only.",
                 "Protected holdout separation is pedagogical because repository maintainers can inspect the file.",

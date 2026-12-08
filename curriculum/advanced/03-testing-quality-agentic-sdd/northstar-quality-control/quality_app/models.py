@@ -28,6 +28,7 @@ class SubjectObservation:
     contract_digest: str = ""
     dataset_digest: str = ""
     oracle_digest: str = ""
+    model_revision: str = ""
     signature: str = field(default="", compare=False)
 
     def payload(self) -> dict[str, Any]:
@@ -69,7 +70,8 @@ class QualityReport:
     merge_authorized: bool = False
     deployment_authorized: bool = False
     activation_authorized: bool = False
-    delivery_state: str = "READY_FOR_INTEGRATION_REVIEW"
+    delivery_state: str = "QUALITY_GATE_NOT_SATISFIED"
+    model_revision: str = ""
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -90,4 +92,5 @@ class QualityReport:
             "deployment_authorized": self.deployment_authorized,
             "activation_authorized": self.activation_authorized,
             "delivery_state": self.delivery_state,
+            "model_revision": self.model_revision,
         }

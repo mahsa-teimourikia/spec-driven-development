@@ -32,4 +32,4 @@ Unknown impact, missing mandatory tests, untrusted oracles, forged receipts, and
 
 ### QL-REQ-008 — Authority separation
 
-The reference package SHALL stop at `READY_FOR_INTEGRATION_REVIEW` and SHALL NOT authorize merge, deployment, activation, or release.
+The gate SHALL return `READY_FOR_INTEGRATION_REVIEW` only for conformant quality decisions and `QUALITY_GATE_NOT_SATISFIED` otherwise. The gate SHALL evaluate the model revision named by the protected change and SHALL NOT authorize merge, deployment, activation, or release.

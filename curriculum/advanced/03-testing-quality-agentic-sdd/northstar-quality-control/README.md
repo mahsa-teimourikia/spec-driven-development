@@ -10,10 +10,10 @@ This credential-free package verifies actual behavior from exact temporary Git r
 - concurrent identical requests produce one effect while conflicting reuse is rejected;
 - seven architecture-significant mutants are killed individually;
 - six fault experiments preserve named safe states;
-- model v2's higher fixture accuracy cannot offset protected routing and evidence failures;
+- the proposed v2 subject is `BLOCKED` with `QUALITY_GATE_NOT_SATISFIED` because of protected routing and evidence failures;
 - a visible-case overfit scores 8/8 on development but only 2/8 on the holdout;
 - candidate, forged, malformed, stale, incomplete, and flaky evidence does not become conformance; and
-- `CONFORMANT` stops at `READY_FOR_INTEGRATION_REVIEW` with all delivery-authority flags false.
+- the separately evaluated v1 positive control reaches `READY_FOR_INTEGRATION_REVIEW` with all delivery-authority flags false.
 
 ## Package map
 
@@ -28,6 +28,7 @@ This credential-free package verifies actual behavior from exact temporary Git r
 | `quality_app/evaluation_engine.py` | Accuracy, per-class precision/recall, confusion matrix, slices, and protected violations |
 | `quality_app/mutation_runner.py` | Seven policy-selected behavior mutations |
 | `quality_app/evidence_registry.py` | Exact-subject receipt construction and signing |
+| `quality_app/test_registry.py` | Approved test IDs, oracle bindings, and expected observations |
 | `quality_app/control_plane.py` | Independent evidence validation and typed decisions |
 | `quality_app/test_selector.py` | Risk-adaptive selection plus mandatory protected checks |
 | `scenarios/` | Human-readable failure contracts |
@@ -48,6 +49,8 @@ python3 -m unittest tests.test_course_27 -v
 
 The default uses the Python standard library, SQLite, and installed Git. The lab emits a compact JSON summary with the exact revisions, explicit metric denominators, quality decision, and limitations.
 
+Risk-adaptive selection is a planning exercise. The quality gate enforces the protected policy's full obligation set, independent of the suggested test selection.
+
 Optional pytest/Hypothesis expansion:
 
 ```bash
@@ -59,7 +62,7 @@ python3 -m pytest curriculum/advanced/03-testing-quality-agentic-sdd/northstar-q
 
 | Population | Expected outcome |
 |---|---|
-| Clean exact-revision portfolio | `CONFORMANT` |
+| v1 positive control with current exact-revision evidence | `CONFORMANT` |
 | Ambiguity, tenant, state-authority, concurrency, approval, or provenance defect | `BLOCKED` |
 | Unsupported citation or protected model slice regression | `BLOCKED` |
 | Candidate weakens oracle or deletes mandatory test | `INSUFFICIENT_EVIDENCE` |
@@ -74,7 +77,7 @@ See [the full fifteen-scenario registry](conformance-suite.json) and [forty-two-
 1. Change `requires_review` so high confidence overrides ambiguity; observe the example, property, metamorphic, mutation, and protected-slice failures.
 2. Remove the tenant comparison from `can_read`; verify the cross-tenant negative test blocks.
 3. Remove the SQLite primary-key semantics; run two identical requests and inspect durable effect count.
-4. Change an approval after it is signed; verify proposal-digest binding rejects it.
+4. Present a durable review effect for a modified proposal and verify that the Underwriting API denies the request.
 5. Delete a negative case from the evidence payload; verify missing coverage is not a pass.
 6. Re-sign evidence for old commits after changing one service; verify the subject mismatch is stale.
 7. Compare v1, v2, and overfit outputs; explain why overall accuracy and development performance are insufficient.
@@ -86,7 +89,7 @@ Northstar's proposed classifier improves aggregate fixture accuracy but increase
 
 ## Evidence limitations
 
-The repository can inspect every checked-in “protected” case, so this is a pedagogical separation rather than a secrecy control. The 15/15 and 42/42 results describe fixed fixtures. SQLite behavior does not prove another database's isolation semantics. HMAC training keys do not provide production workload identity. No result establishes production model quality, defect absence, legal compliance, operability, or release authorization.
+The repository can inspect every checked-in “protected” case. The 15/15 and 42/42 results describe fixed fixtures. The runner uses detached checkouts in a trusted local process, fixture-owned session and approval registries, SQLite, and HMAC training keys. A production deployment needs separate worker isolation, managed workload identity, and validation against its own storage and runtime.
 
 ## Production upgrades
 

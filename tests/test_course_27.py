@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import unittest
+from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENARIO = ROOT / "curriculum/advanced/03-testing-quality-agentic-sdd/northstar-quality-control"
@@ -14,10 +17,12 @@ sys.path.insert(0, str(SCENARIO))
 
 from quality_app.control_plane import QualityControlPlane  # noqa: E402
 from quality_app.evaluation_engine import compare_models, load_jsonl  # noqa: E402
+from quality_app.evidence_registry import NOW, build_evidence, subject_for  # noqa: E402
 from quality_app.models import QualityError  # noqa: E402
 from quality_app.mutation_runner import MUTATION_TO_CHECK  # noqa: E402
 from quality_app.oracle_registry import OracleRegistry  # noqa: E402
 from quality_app.registry import digest_payload, sign_payload  # noqa: E402
+from quality_app.repository_harness import create_revision_fixture, dirty_repository  # noqa: E402
 from quality_app.simulation import (  # noqa: E402
     ADVERSARIAL_CASES,
     EXTRA_SCENARIOS,
@@ -51,7 +56,7 @@ class Course27Tests(unittest.TestCase):
 
     def test_active_policy_is_external_and_current(self):
         self.assertEqual(self.plane.policy_version, "QUALITY-POLICY@2")
-        self.assertEqual(self.plane.policy["suite_revision"], "NORTHSTAR-QUALITY-SUITE@2")
+        self.assertEqual(self.plane.policy["suite_revision"], "NORTHSTAR-QUALITY-SUITE@3")
 
     def test_oracle_registry_has_five_protected_invariants(self):
         registry = OracleRegistry(SCENARIO)
@@ -66,8 +71,9 @@ class Course27Tests(unittest.TestCase):
         self.assertTrue(all(len(revision) == 40 for revision in commits.values()))
 
     def test_git_revision_fixture_is_reproducible(self):
-        reference = run_reference(SCENARIO)
-        self.assertEqual(reference["revision_set"], dict(self.subject.component_commits))
+        with TemporaryDirectory() as directory:
+            fixture = create_revision_fixture(SCENARIO, Path(directory))
+            self.assertEqual(fixture.commits, dict(self.subject.component_commits))
 
     def test_evidence_binds_contract_dataset_and_oracle_digests(self):
         self.assertTrue(self.subject.contract_digest.startswith("sha256:"))
@@ -217,7 +223,7 @@ class Course27Tests(unittest.TestCase):
         self.assertEqual(self.scenario("oracle-weakened")["decision"], "INSUFFICIENT_EVIDENCE")
 
     def test_surviving_critical_mutant_blocks(self):
-        result = self.scenario("ambiguity-bypass")
+        result = self.scenario("surviving-critical-mutant")
         self.assertEqual(result["decision"], "BLOCKED")
         self.assertIn("CRITICAL_MUTANT_SURVIVED", result["finding_codes"])
 
@@ -299,12 +305,103 @@ class Course27Tests(unittest.TestCase):
         self.assertIn("hypothesis", dependencies)
         self.assertTrue((SCENARIO / "tests/test_property_hypothesis.py").exists())
 
-    def test_reference_run_stops_at_integration_review(self):
+    def test_reference_blocks_the_proposed_model_and_reports_baseline_separately(self):
         result = run_reference(SCENARIO)
-        self.assertEqual(result["quality_decision"], "CONFORMANT")
-        self.assertEqual(result["delivery_state"], "READY_FOR_INTEGRATION_REVIEW")
+        self.assertEqual(result["quality_decision"], "BLOCKED")
+        self.assertEqual(result["model_revision"], "v2")
+        self.assertEqual(result["delivery_state"], "QUALITY_GATE_NOT_SATISFIED")
+        self.assertEqual(result["baseline_control"]["delivery_state"], "READY_FOR_INTEGRATION_REVIEW")
+        self.assertEqual(result["quality_report"]["coverage"]["covered_obligations"], 16)
         self.assertTrue(result["golden_passed"])
         self.assertFalse(result["release_authorized"])
+
+    def test_candidate_gate_rejects_signed_baseline_and_substituted_eval(self):
+        plane = QualityControlPlane(SCENARIO, self.context["fixture"])
+        report = plane.evaluate(self.subject, [self.record], NOW)
+        self.assertIn("SUBJECT_MODEL_MISMATCH", {item.code for item in report.findings})
+        candidate = subject_for(plane)
+        record, _ = build_evidence(plane, candidate)
+        case = next(item for item in record["payload"]["cases"] if item["kind"] == "evaluation")
+        baseline = next(item for item in self.record["payload"]["cases"] if item["kind"] == "evaluation")
+        for field in ("model_result_digest", "observations", "result", "runs"):
+            case[field] = baseline[field]
+        record["signature"] = sign_payload(record["payload"], plane.evidence_key)
+        report = plane.evaluate(candidate, [record], NOW)
+        self.assertIn("MODEL_EVALUATION_MISMATCH", {item.code for item in report.findings})
+        self.assertEqual(report.delivery_state, "QUALITY_GATE_NOT_SATISFIED")
+
+    def test_signed_evidence_cannot_substitute_test_identity_or_oracle(self):
+        for field, value, code in (
+            ("case_id", "UNREGISTERED", "TEST_ID_UNREGISTERED"),
+            ("kind", "integration", "TEST_REGISTRATION_MISMATCH"),
+            ("oracle_digest", "sha256:wrong", "ORACLE_INDEPENDENCE_UNPROVEN"),
+            ("execution_digest", "sha256:wrong", "EVIDENCE_EXECUTION_MISMATCH"),
+            ("observations", {"integrated_review_route": True}, "TEST_OBSERVATION_MISMATCH"),
+        ):
+            with self.subTest(field=field):
+                record = deepcopy(self.record)
+                record["payload"]["cases"][0][field] = value
+                record["signature"] = sign_payload(record["payload"], self.plane.evidence_key)
+                report = self.plane.evaluate(self.subject, [record], NOW)
+                self.assertEqual(report.decision, "INSUFFICIENT_EVIDENCE")
+                self.assertIn(code, {item.code for item in report.findings})
+
+    def test_dirty_git_checkout_invalidates_existing_receipt(self):
+        fixture = self.context["fixture"]
+        service = "review-service"
+        path = fixture.repositories[service] / "service.py"
+        original = path.read_bytes()
+        try:
+            dirty_repository(fixture, service)
+            report = self.plane.evaluate(self.subject, [self.record], NOW)
+            self.assertEqual(report.decision, "STALE_EVIDENCE")
+            self.assertIn("EXECUTION_WORKSPACE_DIRTY", {item.code for item in report.findings})
+            self.assertEqual(report.evidence_ids, ())
+            with self.assertRaisesRegex(QualityError, "EXECUTION_WORKSPACE_DIRTY"):
+                build_evidence(self.plane, self.subject)
+        finally:
+            path.write_bytes(original)
+
+    def test_clean_git_checkout_at_a_new_commit_invalidates_existing_receipt(self):
+        with TemporaryDirectory() as directory:
+            fixture = create_revision_fixture(SCENARIO, Path(directory))
+            plane = QualityControlPlane(SCENARIO, fixture, baseline_control=True)
+            subject = subject_for(plane)
+            record, _ = build_evidence(plane, subject)
+            dirty_repository(fixture, "review-service")
+            subprocess.run(
+                ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@northstar.invalid",
+                 "-c", "commit.gpgsign=false", "commit", "-qam", "Advance reviewed checkout"],
+                cwd=fixture.repositories["review-service"], check=True,
+            )
+            report = plane.evaluate(subject, [record], NOW)
+            self.assertEqual(report.decision, "STALE_EVIDENCE")
+            self.assertIn("EXECUTION_REVISION_CHANGED", {item.code for item in report.findings})
+
+    def test_failure_experiments_observe_real_gate_and_transaction_outcomes(self):
+        faults = {item["experiment_id"]: item for item in self.observations["fault_experiments"]}
+        self.assertEqual(faults["CONTRACT_CHANGED_DURING_RUN"]["safe_state"], "STALE_EVIDENCE")
+        interruption = faults["DATABASE_INTERRUPTED_BEFORE_COMMIT"]["safe_state"]
+        self.assertEqual(interruption["before"], interruption["after"])
+        self.assertEqual(interruption["retry"], "APPLIED")
+
+    def test_authority_checks_require_authenticated_worker_and_current_bound_effect(self):
+        checks = self.observations["behavior"]["checks"]
+        for key in ("forged_review_denied", "unknown_worker_denied", "mismatched_proposal_denied",
+                    "mismatched_operation_denied", "expired_receipt_denied", "revoked_receipt_denied",
+                    "cross_tenant_persistence_denied", "authorized_review_persisted"):
+            self.assertTrue(checks[key], key)
+
+    def test_all_nonconformant_golden_scenarios_withhold_integration_readiness(self):
+        for result in run_golden(SCENARIO, self.context):
+            if result["decision"] != "CONFORMANT":
+                self.assertEqual(result["delivery_state"], "QUALITY_GATE_NOT_SATISFIED", result["scenario_id"])
+
+    def test_unknown_category_and_boundary_require_impact_review(self):
+        self.assertEqual(select_tests({"category": "unclassified"})["status"], "IMPACT_REVIEW_REQUIRED")
+        self.assertEqual(select_tests({
+            "category": "documentation", "protected_boundaries": ["new-boundary"],
+        })["status"], "IMPACT_REVIEW_REQUIRED")
 
     def test_evaluation_registry_has_expected_scenario_vocabulary(self):
         scenarios = {scenario for _, scenario in ADVERSARIAL_CASES}

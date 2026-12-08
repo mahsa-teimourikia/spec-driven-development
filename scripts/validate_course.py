@@ -4168,6 +4168,7 @@ def check_course_27_testing_quality() -> list[str]:
         scenario / "quality_app/mutation_runner.py",
         scenario / "quality_app/evaluation_engine.py",
         scenario / "quality_app/evidence_registry.py",
+        scenario / "quality_app/test_registry.py",
         scenario / "quality_app/quality_gate.py",
         scenario / "quality_app/simulation.py",
         scenario / "requirements/AI-2605.json",
@@ -4253,8 +4254,14 @@ def check_course_27_testing_quality() -> list[str]:
     ):
         errors.append("Course 27 must retain forty-two exact labelled quality evaluations")
     if (
-        report.get("quality_decision") != "CONFORMANT"
-        or report.get("delivery_state") != "READY_FOR_INTEGRATION_REVIEW"
+        report.get("quality_decision") != "BLOCKED"
+        or report.get("model_revision") != "v2"
+        or report.get("delivery_state") != "QUALITY_GATE_NOT_SATISFIED"
+        or report.get("baseline_control") != {
+            "model_revision": "v1",
+            "quality_decision": "CONFORMANT",
+            "delivery_state": "READY_FOR_INTEGRATION_REVIEW",
+        }
         or report.get("release_authorized") is not False
         or len(report.get("revision_set", {})) != 3
         or not all(len(value) == 40 for value in report.get("revision_set", {}).values())
@@ -4293,7 +4300,9 @@ def check_course_27_testing_quality() -> list[str]:
         "FLAKY_TEST_NOT_EVIDENCE",
         "READY_FOR_INTEGRATION_REVIEW",
         "IMPACT_REVIEW_REQUIRED",
-        "BEGIN IMMEDIATE",
+        "TEST_REGISTRATION_MISMATCH",
+        "MODEL_EVALUATION_MISMATCH",
+        "EXECUTION_WORKSPACE_DIRTY",
         "release_authorized=False",
     ]
     if any(fragment not in source for fragment in required_controls):

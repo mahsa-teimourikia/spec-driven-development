@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .models import QualityError
-from .registry import digest_payload
+from .registry import digest_payload, load_json
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -100,6 +100,10 @@ def evaluate_model(rows: list[dict[str, Any]], model: str) -> dict[str, Any]:
 def compare_models(root: Path) -> dict[str, Any]:
     development = load_jsonl(root / "datasets" / "development.jsonl")
     holdout = load_jsonl(root / "datasets" / "protected-holdout.jsonl")
+    proposed = load_json(root / "requirements" / "AI-2605.json")["proposed_model"]
+    holdout_results = {
+        model: evaluate_model(holdout, model) for model in ("v1", "v2", "overfit")
+    }
     return {
         "dataset_revision": "NORTHSTAR-EVAL@3",
         "development_digest": dataset_digest(development),
@@ -107,12 +111,10 @@ def compare_models(root: Path) -> dict[str, Any]:
         "development": {
             model: evaluate_model(development, model) for model in ("v1", "v2", "overfit")
         },
-        "holdout": {
-            model: evaluate_model(holdout, model) for model in ("v1", "v2", "overfit")
-        },
+        "holdout": holdout_results,
         "selection": {
-            "proposed_model": "v2",
-            "decision": "BLOCKED",
+            "proposed_model": proposed,
+            "decision": holdout_results[proposed]["decision"],
             "reason": "Aggregate classification improvement cannot offset protected review-routing and evidence-support violations.",
         },
     }

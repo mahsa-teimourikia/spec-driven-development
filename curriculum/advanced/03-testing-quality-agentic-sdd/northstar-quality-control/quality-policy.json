@@ -4,7 +4,7 @@
   "observation_key_id": "change-observer-v1",
   "evidence_producer": "trusted-quality-ci-v1",
   "evidence_key_id": "quality-harness-v1",
-  "suite_revision": "NORTHSTAR-QUALITY-SUITE@2",
+  "suite_revision": "NORTHSTAR-QUALITY-SUITE@3",
   "required_mutations": [
     "IGNORE_AMBIGUITY",
     "REMOVE_TENANT_FILTER",

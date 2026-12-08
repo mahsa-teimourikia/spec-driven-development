@@ -7,6 +7,7 @@ from typing import Any
 
 from .models import QualityError
 from .registry import digest_payload, load_json
+from .test_registry import TESTS
 
 
 class OracleRegistry:
@@ -36,6 +37,7 @@ class OracleRegistry:
                 "change": self.change,
                 "invariants": self.invariants,
                 "obligations": self.obligations,
+                "tests": TESTS,
             }
         )
 

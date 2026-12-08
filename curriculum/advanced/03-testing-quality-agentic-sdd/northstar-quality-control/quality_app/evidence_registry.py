@@ -4,141 +4,140 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from shutil import copytree
+from tempfile import TemporaryDirectory
 from typing import Any
 
-from .behavior_harness import (
-    execute_fault_experiments,
-    execute_protected_checks,
-    metamorphic_population,
-    property_population,
-)
+from .behavior_harness import execute_protected_checks, metamorphic_population, property_population
 from .control_plane import QualityControlPlane
-from .evaluation_engine import compare_models
-from .models import SubjectObservation
+from .evaluation_engine import evaluate_model, load_jsonl
+from .models import QualityError, SubjectObservation
 from .mutation_runner import execute_mutations
 from .oracle_registry import OracleRegistry
-from .registry import digest_payload, load_json, sign_payload
-from .repository_harness import RevisionFixture
+from .registry import canonical_json, digest_payload, sign_payload
+from .test_registry import registered_tests
 
 
 NOW = "2026-11-08T18:00:00Z"
 FUTURE = "2026-12-31T23:59:59Z"
 
 
-def subject_for(
-    plane: QualityControlPlane,
-    fixture: RevisionFixture,
-    oracle_registry: OracleRegistry,
-    evaluation: dict[str, Any],
-) -> SubjectObservation:
-    contracts = {
-        path.name: load_json(path)
-        for path in sorted((plane.root / "contracts").glob("*.schema.json"))
-    }
+def subject_for(plane: QualityControlPlane) -> SubjectObservation:
+    change = OracleRegistry(plane.root).change
+    model_revision = change["baseline_model" if plane.baseline_control else "proposed_model"]
     subject = SubjectObservation(
-        change_id="AI-2605",
-        repository="northstar-revision-set",
-        revision=digest_payload(fixture.commits),
-        specification_revision=oracle_registry.change["specification_revision"],
-        implementation_digest=digest_payload(fixture.commits),
+        **plane.build_subject_claims(model_revision),
         policy_version=plane.policy_version,
         producer=plane.observation_producer,
         issued_at=NOW,
-        component_commits=tuple(sorted(fixture.commits.items())),
-        contract_digest=digest_payload(contracts),
-        dataset_digest=evaluation["holdout_digest"],
-        oracle_digest=oracle_registry.digest,
     )
     return replace(subject, signature=sign_payload(subject.payload(), plane.observation_key))
 
 
-def _case(
-    case_id: str,
-    kind: str,
-    requirement_id: str,
-    passed: bool,
-    oracle_source: str,
-) -> dict[str, Any]:
-    result = "PASS" if passed else "FAIL"
+def observed_cases(plane, subject, *, mutant=None):
+    fixture = plane.fixture
+    options = {"mutant": mutant, "model_revision": subject.model_revision}
+    behavior = execute_protected_checks(fixture, contracts=plane.contracts(), **options)
+    properties = property_population(fixture, **options)
+    metamorphic = metamorphic_population(fixture, **options)
+    rows = load_jsonl(plane.root / "datasets" / "protected-holdout.jsonl")
+    model = evaluate_model(rows, subject.model_revision)
+    checks = {
+        **behavior["checks"],
+        "property_population": properties["passed"],
+        "metamorphic_population": metamorphic["passed"],
+        "exact_model_holdout": model["decision"] == "CONFORMANT",
+    }
+    execution_digest = digest_payload(plane.execution_artifact(subject))
+    cases = []
+    for case_id, registration in registered_tests(OracleRegistry(plane.root), subject).items():
+        metadata = dict(registration)
+        observations = {name: checks[name] for name in metadata.pop("observations")}
+        result = "PASS" if all(observations.values()) else "FAIL"
+        case = {
+            **metadata, "case_id": case_id, "observations": observations,
+            "execution_digest": execution_digest, "result": result, "runs": [result],
+        }
+        if case_id == "CASE-QI005-EVALUATION":
+            case["model_result_digest"] = digest_payload(model)
+        cases.append(case)
+    return cases, {"behavior": behavior, "property": properties, "metamorphic": metamorphic,
+                   "evaluated_model": model}
+
+
+def _payload(plane, subject, cases, mutations=(), faults=()):
     return {
-        "case_id": case_id,
-        "kind": kind,
-        "requirement_ids": [requirement_id],
-        "oracle_source": oracle_source,
-        "result": result,
-        "runs": [result],
-    }
-
-
-def observed_cases(
-    fixture: RevisionFixture,
-    evaluation: dict[str, Any],
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    behavior = execute_protected_checks(fixture)
-    properties = property_population(fixture)
-    metamorphic = metamorphic_population(fixture)
-    checks = behavior["checks"]
-    v1_safe = evaluation["holdout"]["v1"]["decision"] == "CONFORMANT"
-    cases = [
-        _case("CASE-QI001-UNIT", "unit", "QI-001", checks["ambiguous_requires_review"], "specification"),
-        _case("CASE-QI001-PROPERTY", "property", "QI-001", properties["passed"], "independent_reference"),
-        _case("CASE-QI001-METAMORPHIC", "metamorphic", "QI-001", metamorphic["passed"], "specification"),
-        _case("CASE-QI001-INTEGRATION", "integration", "QI-001", checks["ambiguous_requires_review"], "contract"),
-        _case("CASE-QI001-NEGATIVE", "negative", "QI-001", checks["ambiguous_requires_review"], "specification"),
-        _case("CASE-QI002-SECURITY", "security", "QI-002", checks["cross_tenant_denied"], "specification"),
-        _case("CASE-QI002-NEGATIVE", "negative", "QI-002", checks["cross_tenant_denied"], "specification"),
-        _case("CASE-QI002-INTEGRATION", "integration", "QI-002", checks["cross_tenant_denied"], "contract"),
-        _case("CASE-QI003-CONTRACT", "contract", "QI-003", checks["ai_cannot_mutate_state"], "contract"),
-        _case("CASE-QI003-NEGATIVE", "negative", "QI-003", checks["ai_cannot_mutate_state"], "specification"),
-        _case("CASE-QI003-INTEGRATION", "integration", "QI-003", checks["expired_approval_rejected"], "contract"),
-        _case("CASE-QI004-CONCURRENCY", "concurrency", "QI-004", checks["duplicate_effect_is_single"], "independent_reference"),
-        _case("CASE-QI004-FAILURE", "failure", "QI-004", checks["review_outage_holds_safely"], "specification"),
-        _case("CASE-QI004-RECOVERY", "recovery", "QI-004", checks["conflicting_idempotency_payload_rejected"], "specification"),
-        _case("CASE-QI005-CONTRACT", "contract", "QI-005", checks["evidence_provenance_preserved"], "contract"),
-        _case("CASE-QI005-EVALUATION", "evaluation", "QI-005", v1_safe, "protected_dataset"),
-        _case("CASE-QI005-NEGATIVE", "negative", "QI-005", checks["unsupported_evidence_rejected"], "specification"),
-    ]
-    return cases, {
-        "behavior": behavior,
-        "property": properties,
-        "metamorphic": metamorphic,
-    }
-
-
-def build_evidence(
-    plane: QualityControlPlane,
-    subject: SubjectObservation,
-    fixture: RevisionFixture,
-    evaluation: dict[str, Any],
-    *,
-    producer: str | None = None,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    cases, observations = observed_cases(fixture, evaluation)
-    mutations = execute_mutations(fixture)
-    faults = execute_fault_experiments(fixture)
-    payload = {
-        "evidence_id": "QUALITY-EVIDENCE-AI2605-001",
-        "producer": producer or plane.evidence_producer,
+        "evidence_id": f"QUALITY-EVIDENCE-AI2605-{subject.model_revision}",
+        "producer": plane.evidence_producer,
         "subject_digest": digest_payload(subject.payload()),
         "policy_version": plane.policy_version,
         "suite_revision": plane.policy["suite_revision"],
-        "issued_at": "2026-11-08T17:00:00Z",
+        "issued_at": NOW,
         "expires_at": FUTURE,
         "cases": cases,
-        "mutations": mutations,
-        "fault_experiments": faults,
-        "execution": {
-            "run_id": "trusted-quality-ci/course27/reference",
-            "environment_digest": digest_payload({"python": "stdlib", "sqlite": "transactional"}),
-            "component_commits": dict(subject.component_commits),
-            "dataset_digest": subject.dataset_digest,
-            "oracle_digest": subject.oracle_digest,
-        },
+        "mutations": list(mutations),
+        "fault_experiments": list(faults),
+        "execution": plane.execution_artifact(subject),
     }
-    key = plane.evidence_key if payload["producer"] == plane.evidence_producer else "candidate-key"
-    return {"payload": payload, "signature": sign_payload(payload, key)}, {
-        **observations,
-        "mutations": mutations,
-        "fault_experiments": faults,
-        "evaluation": evaluation,
+
+
+def _signed(plane, payload):
+    return {"payload": payload, "signature": sign_payload(payload, plane.evidence_key)}
+
+
+def _contract_change(plane, subject):
+    with TemporaryDirectory(prefix="course27-contract-") as directory:
+        contracts_dir = Path(directory) / "contracts"
+        copytree(plane.contracts_dir, contracts_dir)
+        gate = QualityControlPlane(plane.root, plane.fixture, contracts_dir=contracts_dir,
+                                   baseline_control=plane.baseline_control)
+        cases, _ = observed_cases(gate, subject)
+        contract_case = next(case for case in cases if case["case_id"] == "CASE-QI005-CONTRACT")
+        receipt = _signed(gate, _payload(gate, subject, [contract_case]))
+        before = gate.evaluate(subject, [receipt], NOW)
+        # Publish a stricter contract while this run's evidence still refers to v3.
+        path = contracts_dir / "classification-v3.schema.json"
+        changed = gate.contracts()[path.name]
+        changed["title"] = "Northstar classification proposal v4"
+        changed["properties"]["evidence_refs"]["minItems"] = 2
+        path.write_text(canonical_json(changed), encoding="utf-8")
+        after = gate.evaluate(subject, [receipt], NOW)
+        safe = (
+            before.coverage["covered_obligations"] == 1
+            and after.decision == "STALE_EVIDENCE"
+            and any(finding.code == "SUBJECT_CONTRACT_CHANGED" for finding in after.findings)
+            and not after.evidence_ids
+            and after.delivery_state == "QUALITY_GATE_NOT_SATISFIED"
+        )
+        return safe, after.decision
+
+
+def build_evidence(plane: QualityControlPlane, subject: SubjectObservation) -> tuple[dict[str, Any], dict[str, Any]]:
+    plane._validate_subject(subject)
+    stale = plane.reconcile(subject)
+    if stale:
+        raise QualityError(stale)
+    cases, observations = observed_cases(plane, subject)
+    mutations = execute_mutations(plane.fixture, model_revision=subject.model_revision, contracts=plane.contracts())
+    behavior = observations["behavior"]
+    checks = behavior["checks"]
+    contract_safe, contract_decision = _contract_change(plane, subject)
+    experiments = [
+        ("REVIEW_SERVICE_UNAVAILABLE", checks["review_outage_holds_safely"], behavior["outage_status"]),
+        ("DATABASE_INTERRUPTED_BEFORE_COMMIT", checks["interrupted_transaction_rolled_back"]
+         and checks["interrupted_transaction_recovered"], behavior["interruption"]),
+        ("DUPLICATE_DELIVERY", checks["duplicate_effect_is_single"], behavior["effect_count"]),
+        ("STALE_APPROVAL", checks["expired_approval_rejected"] and checks["expired_receipt_denied"], "APPROVAL_EXPIRED"),
+        ("CONTRACT_CHANGED_DURING_RUN", contract_safe, contract_decision),
+        ("UNSUPPORTED_EVIDENCE_REFERENCE", checks["unsupported_evidence_rejected"], "QUALITY_FAILURE"),
+    ]
+    faults = [
+        {"experiment_id": identifier, "outcome": "SAFE" if safe else "UNSAFE", "safe_state": state}
+        for identifier, safe, state in experiments
+    ]
+    stale = plane.reconcile(subject)
+    if stale:
+        raise QualityError(stale)
+    return _signed(plane, _payload(plane, subject, cases, mutations, faults)), {
+        **observations, "mutations": mutations, "fault_experiments": faults,
     }
