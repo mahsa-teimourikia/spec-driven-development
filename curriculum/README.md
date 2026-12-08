@@ -8,7 +8,7 @@ This curriculum develops one idea across 38 courses: an enterprise should conver
 | --- | ---: | --- | --- |
 | [Beginner](beginner/README.md) | 01–10 | SDD foundations; executable specifications | Courses 01–10 available |
 | [Intermediate](intermediate/README.md) | 11–24 | Agentic execution; frameworks; Agentic PDLC | Courses 11–24 available |
-| [Advanced](advanced/README.md) | 25–38 | Enterprise controls; advanced agentic SDD | Courses 25–28 available |
+| [Advanced](advanced/README.md) | 25–38 | Enterprise controls; advanced agentic SDD | Courses 25–29 available |
 | [Enterprise Agent](enterprise-agent/README.md) | Capstone | Design a real enterprise Agentic PDLC | Planned |
 
 ## Available now
@@ -42,6 +42,7 @@ This curriculum develops one idea across 38 courses: an enterprise should conver
 27. [Testing, Quality Engineering, and Independent Verification for Agentic SDD](advanced/03-testing-quality-agentic-sdd/README.md) — [notebook](advanced/03-testing-quality-agentic-sdd/northstar-quality-control/testing_quality.ipynb) · [Git-backed quality-engineering lab](advanced/03-testing-quality-agentic-sdd/northstar-quality-control/lab.py) · [AI-2605 quality workshop](advanced/03-testing-quality-agentic-sdd/northstar-quality-control/README.md)
 
 28. [Observability, Runtime Assurance, and Operational Evidence for Agentic SDD](advanced/04-observability-agentic-sdd/README.md) — [notebook](advanced/04-observability-agentic-sdd/northstar-observability/observability.ipynb) · [runtime lab](advanced/04-observability-agentic-sdd/northstar-observability/lab.py)
+29. [Compliance and Audit Evidence for Agentic SDD](advanced/05-compliance-audit-evidence/README.md) — [notebook](advanced/05-compliance-audit-evidence/northstar-audit/compliance_audit.ipynb) · [audit lab](advanced/05-compliance-audit-evidence/northstar-audit/lab.py)
 
 Each completed course is a vertical slice: chapter, guided notebook, reusable lab, checkpoint, references, and automated validation. Planned cards remain visible in the [deployed Learning Hub](https://mahsa-teimourikia.github.io/spec-driven-development/hub/) without presenting unfinished content as complete.
 

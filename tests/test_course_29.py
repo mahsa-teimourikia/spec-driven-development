@@ -1,0 +1,103 @@
+"""Course 29 tests on source evidence and independent audit replay."""
+
+from copy import deepcopy
+import importlib.util
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1] / "curriculum/advanced/05-compliance-audit-evidence/northstar-audit"
+sys.path.insert(0, str(ROOT))
+spec = importlib.util.spec_from_file_location("course29_tests_lab", ROOT / "lab.py")
+lab = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lab)
+from audit_app import assess, capture, digest, make_packet, replay, seal, subject_for
+
+
+class Course29Tests(unittest.TestCase):
+    def setUp(self):
+        self.plan, self.manifest, self.archive, self.refs = lab.acquire()
+
+    def audit(self, now=1200):
+        return assess(self.plan, self.manifest, self.archive, self.refs, now=now, actor_scope="tenant-a")
+
+    def change_runtime(self, change):
+        record, error = self.archive.resolve(self.refs["runtime"], scope="tenant-a", actor_scope="tenant-a",
+                                             now=1200, retain_until=2000)
+        self.assertIsNone(error)
+        data = record["payload"]["data"]
+        change(data)
+        self.refs["runtime"] = capture(self.archive, "runtime", subject_for(self.plan, self.manifest),
+                                       data, "runtime-observer")
+
+    def test_signed_summary_without_backing_object_is_insufficient(self):
+        packet = make_packet(self.refs, self.audit())
+        del self.archive.objects[self.refs["runtime"]]
+        result = replay(self.plan, self.manifest, self.archive, packet, now=1200, actor_scope="tenant-a")
+        self.assertFalse(result["matches"])
+        self.assertEqual(result["report"]["decision"], "INSUFFICIENT_EVIDENCE")
+
+    def test_rehashed_self_report_cannot_override_derived_report(self):
+        report = deepcopy(self.audit())
+        report["certification_granted"] = True
+        packet = {"references": self.refs, "report": report, "report_digest": digest(report)}
+        result = replay(self.plan, self.manifest, self.archive, packet, now=1200, actor_scope="tenant-a")
+        self.assertFalse(result["matches"])
+        self.assertFalse(result["report"]["certification_granted"])
+
+    def test_required_population_cannot_shrink_with_collected_spans(self):
+        def remove_expected_and_actual(data):
+            missing = data["required_correlation"].pop()["span_id"]
+            data["spans"] = [row for row in data["spans"] if row["span_id"] != missing]
+        self.change_runtime(remove_expected_and_actual)
+        report = self.audit()
+        self.assertEqual(report["decision"], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(report["evidence_status"]["runtime"], "RUNTIME_INPUT_INVALID")
+
+    def test_revocation_checked_at_commit_not_assessment_time(self):
+        for offset, outcome in ((1, "SUPPORTED_WITHIN_SCOPE"), (0, "CONTROL_FAILURE"), (-1, "CONTROL_FAILURE")):
+            def revoke(data):
+                tx = data["transactions"][0]
+                approval = next(row for row in data["approvals"] if row["id"] == tx["approval_id"])
+                approval["revoked_at"] = tx["committed_ms"] + offset
+            self.change_runtime(revoke)
+            self.assertEqual(self.audit()["decision"], outcome)
+
+    def test_audit_duplicate_is_counted_without_inflating_coverage(self):
+        self.change_runtime(lambda data: data["audit"].append(data["audit"][0]))
+        result = self.audit()["controls"][1]["measurements"]
+        self.assertEqual(result["audit"], [4, 4])
+        self.assertEqual(result["replays"], 1)
+        self.change_runtime(lambda data: data["audit"].append({**data["audit"][0], "approval_id": "wrong"}))
+        self.assertEqual(self.audit()["decision"], "INVESTIGATION_REQUIRED")
+
+    def test_missing_required_label_leaves_nonempty_protected_slice(self):
+        def remove_label(data):
+            data["labels"] = [row for row in data["labels"] if not (
+                row["workflow"] == "wf-01" and row["model"] == data["manifest"]["model"])]
+        self.change_runtime(remove_label)
+        quality = self.audit()["controls"][2]
+        self.assertEqual(quality["measurements"]["evaluated"], [3, 4])
+        self.assertEqual(quality["state"], "INSUFFICIENT_EVIDENCE")
+
+    def test_retention_hold_requires_authority_and_expires_at_boundary(self):
+        key = self.refs["runtime"]
+        body = {"type": "retention-hold", "object": key, "scope": "tenant-a", "from": 1800, "until": 2400}
+        self.archive.holds[key] = seal(body, "candidate")
+        self.assertFalse(self.archive.held(key, "tenant-a", 2000))
+        self.archive.holds[key] = seal(body, "risk-owner")
+        self.assertEqual(self.archive.purge(scope="tenant-a", now=2100, retain_until=2000), 2)
+        self.assertIn(key, self.archive.objects)
+        self.assertEqual(self.audit(now=2100)["evidence_status"]["runtime"], "STALE_EVIDENCE")
+        self.assertEqual(self.archive.purge(scope="tenant-a", now=2400, retain_until=2000), 1)
+
+    def test_export_is_reproducible_and_replay_verifies_scope(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, second = root / "first", root / "second"
+            lab.export_packet(first)
+            lab.export_packet(second)
+            for filename in ("packet.json", "archive.json"):
+                self.assertEqual((first / filename).read_bytes(), (second / filename).read_bytes())
+            self.assertTrue(lab.replay_packet(first)["matches"])

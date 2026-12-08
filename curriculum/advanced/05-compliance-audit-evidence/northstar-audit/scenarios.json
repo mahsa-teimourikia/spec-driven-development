@@ -1,0 +1,111 @@
+[
+  {
+    "id": "clean",
+    "expected": "SUPPORTED_WITHIN_SCOPE"
+  },
+  {
+    "id": "missing-object",
+    "fault": "missing-object",
+    "expected": "INSUFFICIENT_EVIDENCE"
+  },
+  {
+    "id": "missing-audit",
+    "fault": "missing-audit",
+    "expected": "INSUFFICIENT_EVIDENCE"
+  },
+  {
+    "id": "unapproved-commit",
+    "fault": "unapproved-commit",
+    "expected": "CONTROL_FAILURE"
+  },
+  {
+    "id": "post-commit-revoke",
+    "fault": "revoked-after",
+    "expected": "SUPPORTED_WITHIN_SCOPE"
+  },
+  {
+    "id": "pre-commit-revoke",
+    "fault": "revoked-before",
+    "expected": "CONTROL_FAILURE"
+  },
+  {
+    "id": "same-tick-revoke",
+    "fault": "revoked-at",
+    "expected": "CONTROL_FAILURE"
+  },
+  {
+    "id": "mandatory-span-loss",
+    "fault": "mandatory-span-loss",
+    "expected": "INSUFFICIENT_EVIDENCE"
+  },
+  {
+    "id": "optional-span-loss",
+    "fault": "optional-span-loss",
+    "expected": "CONTROL_FAILURE"
+  },
+  {
+    "id": "partial-label-loss",
+    "fault": "missing-label",
+    "expected": "INSUFFICIENT_EVIDENCE"
+  },
+  {
+    "id": "protected-regression",
+    "fault": "protected-regression",
+    "expected": "CONTROL_FAILURE"
+  },
+  {
+    "id": "duplicate-label",
+    "fault": "duplicate-label",
+    "expected": "INSUFFICIENT_EVIDENCE"
+  },
+  {
+    "id": "identical-audit-replay",
+    "fault": "audit-replay",
+    "expected": "SUPPORTED_WITHIN_SCOPE"
+  },
+  {
+    "id": "conflicting-audit-replay",
+    "fault": "audit-conflict",
+    "expected": "INVESTIGATION_REQUIRED"
+  },
+  {
+    "id": "wrong-producer",
+    "fault": "wrong-producer",
+    "expected": "INSUFFICIENT_EVIDENCE"
+  },
+  {
+    "id": "archive-tamper",
+    "fault": "archive-tamper",
+    "expected": "INSUFFICIENT_EVIDENCE"
+  },
+  {
+    "id": "deployment-drift",
+    "fault": "deployment-drift",
+    "expected": "INSUFFICIENT_EVIDENCE"
+  },
+  {
+    "id": "valid-exception",
+    "fault": "valid-exception",
+    "expected": "SUPPORTED_WITH_EXCEPTION"
+  },
+  {
+    "id": "expired-exception",
+    "fault": "expired-exception",
+    "expected": "CONTROL_FAILURE"
+  },
+  {
+    "id": "protected-exception",
+    "fault": "protected-exception",
+    "expected": "CONTROL_FAILURE"
+  },
+  {
+    "id": "freshness-boundary",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "now": 1500
+  },
+  {
+    "id": "different-tenant",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "actor_scope": "tenant-b"
+  }
+]

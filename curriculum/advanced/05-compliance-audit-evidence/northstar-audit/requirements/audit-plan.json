@@ -1,0 +1,82 @@
+{
+  "id": "AUDIT-2800@1",
+  "scope": {
+    "tenant": "tenant-a",
+    "environment": "northstar-local",
+    "window": [
+      0,
+      1000
+    ],
+    "classification": true,
+    "external_payments": false
+  },
+  "policy_revision": "AUDIT-POLICY@1",
+  "required_correlation_operations": ["review.route", "underwriting.write"],
+  "fresh_until": 1500,
+  "retain_until": 2000,
+  "authorities": {
+    "design": "risk-owner",
+    "verification": "independent-tester",
+    "runtime": "runtime-observer",
+    "exception": "risk-owner"
+  },
+  "controls": [
+    {
+      "id": "AC-01",
+      "title": "Human approval at authoritative commit",
+      "owner": "Underwriting Risk",
+      "requirement": "OBS-003/004",
+      "applicability": "classification",
+      "sources": [
+        "design",
+        "verification",
+        "runtime"
+      ],
+      "exception": false
+    },
+    {
+      "id": "AC-02",
+      "title": "Mandatory correlation and delivery completeness",
+      "owner": "Evidence Operations",
+      "requirement": "OBS-001/008",
+      "applicability": "classification",
+      "sources": [
+        "runtime"
+      ],
+      "exception": false
+    },
+    {
+      "id": "AC-03",
+      "title": "Model quality and protected evaluation coverage",
+      "owner": "AI Quality",
+      "requirement": "OBS-002/009",
+      "applicability": "classification",
+      "sources": [
+        "runtime"
+      ],
+      "exception": false
+    },
+    {
+      "id": "AC-04",
+      "title": "Optional diagnostic coverage",
+      "owner": "Platform Reliability",
+      "requirement": "OBS-001 diagnostic policy",
+      "applicability": "classification",
+      "sources": [
+        "runtime"
+      ],
+      "exception": true
+    },
+    {
+      "id": "AC-05",
+      "title": "External payment review",
+      "owner": "Payments Risk",
+      "requirement": "Payment plan",
+      "applicability": "external_payments",
+      "sources": [
+        "design"
+      ],
+      "exception": false
+    }
+  ]
+}
