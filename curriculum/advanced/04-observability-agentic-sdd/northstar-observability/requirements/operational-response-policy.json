@@ -1,0 +1,11 @@
+{
+  "revision": "RESPONSE@1",
+  "routes": {
+    "CONTROL_VIOLATION": ["Underwriting Risk", "Assess containment and preserve transaction evidence"],
+    "INSUFFICIENT_EVIDENCE": ["Evidence Operations", "Reconcile the authoritative ledger and audit feed"],
+    "STALE_EVIDENCE": ["Release Engineering", "Resolve active deployment and recollect evidence"],
+    "QUALITY_DEGRADATION": ["AI Quality", "Investigate the protected slice and assess rollback"],
+    "INVESTIGATION_REQUIRED": ["Incident Commander", "Resolve conflicting authoritative records"],
+    "CONFORMANT_WITHIN_OBSERVED_SCOPE": ["SRE", "Continue monitoring the measured scope"]
+  }
+}

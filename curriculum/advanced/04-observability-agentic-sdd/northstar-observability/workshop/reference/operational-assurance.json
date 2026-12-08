@@ -1,0 +1,13 @@
+{
+  "scenario": "Availability and aggregate accuracy rise while committed transactions lack approval evidence.",
+  "decisions": {
+    "planes": "Keep delivery, application and governance signals distinct. Link them through deployment and workflow identifiers.",
+    "runtime_obligations": "Map ambiguity and state authority to persisted routing and committed transaction checks owned by Underwriting Risk.",
+    "reconciliation": "Tally committed transactions independently of receipt delivery. Resolve approval at point of commit. Preserve unknown and conflicting dispositions.",
+    "privacy_retention": "Use generated opaque IDs and enumerated values. Restrict audit access and set retention with Privacy and Records Management.",
+    "slo_catalog": "Report eligible workflows, completed latency population, evaluated semantic population and governed success separately. Do not spend availability budgets on security violations.",
+    "ai_agent_observability": "Evaluate by model and protected slice. Enforce limits before dispatch and record retries, work and termination at the boundary.",
+    "incident_routing": "Send discrepancies to Evidence Operations and verified unauthorized mutation to Underwriting Risk and the Incident Commander.",
+    "rollout": "Recommend holding expansion pending reconciliation and accountable review. Diagnostic sampling does not explain away missing mandatory audit evidence."
+  }
+}

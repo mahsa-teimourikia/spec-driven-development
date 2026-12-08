@@ -1,0 +1,435 @@
+[
+  {
+    "id": "T01-wrong-parent",
+    "category": "trace",
+    "setup": {
+      "span_change": "parent_id"
+    },
+    "path": "trace.bad_links",
+    "expected": 1
+  },
+  {
+    "id": "T02-wrong-link",
+    "category": "trace",
+    "setup": {
+      "span_change": "link_id"
+    },
+    "path": "trace.bad_links",
+    "expected": 1
+  },
+  {
+    "id": "T03-wrong-trace",
+    "category": "trace",
+    "setup": {
+      "span_change": "trace_id"
+    },
+    "path": "trace.bad_links",
+    "expected": 1
+  },
+  {
+    "id": "T04-wrong-workflow",
+    "category": "trace",
+    "setup": {
+      "span_change": "workflow_id"
+    },
+    "path": "trace.bad_links",
+    "expected": 1
+  },
+  {
+    "id": "T05-unknown-span",
+    "category": "trace",
+    "setup": {
+      "span_change": "span_id"
+    },
+    "path": "trace.conflicts",
+    "expected": 1
+  },
+  {
+    "id": "T06-duration-tamper",
+    "category": "trace",
+    "setup": {
+      "span_change": "duration_ms"
+    },
+    "path": "trace.conflicts",
+    "expected": 1
+  },
+  {
+    "id": "T07-out-of-order",
+    "category": "trace",
+    "setup": {
+      "span_reverse": true
+    },
+    "path": "trace.status",
+    "expected": "COMPLETE"
+  },
+  {
+    "id": "T08-discarded-diagnostics",
+    "category": "trace",
+    "setup": {
+      "no_diagnostics": true
+    },
+    "path": "trace.observed",
+    "expected": 0
+  },
+  {
+    "id": "P01-unknown_field",
+    "category": "privacy",
+    "setup": {
+      "privacy": "unknown_field"
+    },
+    "path": "privacy_rejections",
+    "expected": 1
+  },
+  {
+    "id": "P02-outcome",
+    "category": "privacy",
+    "setup": {
+      "privacy": "outcome"
+    },
+    "path": "privacy_rejections",
+    "expected": 1
+  },
+  {
+    "id": "P03-operation",
+    "category": "privacy",
+    "setup": {
+      "privacy": "operation"
+    },
+    "path": "privacy_rejections",
+    "expected": 1
+  },
+  {
+    "id": "P04-service",
+    "category": "privacy",
+    "setup": {
+      "privacy": "service"
+    },
+    "path": "privacy_rejections",
+    "expected": 1
+  },
+  {
+    "id": "P05-workflow_id",
+    "category": "privacy",
+    "setup": {
+      "privacy": "workflow_id"
+    },
+    "path": "privacy_rejections",
+    "expected": 1
+  },
+  {
+    "id": "P06-trace_id",
+    "category": "privacy",
+    "setup": {
+      "privacy": "trace_id"
+    },
+    "path": "privacy_rejections",
+    "expected": 1
+  },
+  {
+    "id": "P07-duration_ms",
+    "category": "privacy",
+    "setup": {
+      "privacy": "duration_ms"
+    },
+    "path": "privacy_rejections",
+    "expected": 1
+  },
+  {
+    "id": "P08-parent_id",
+    "category": "privacy",
+    "setup": {
+      "privacy": "parent_id"
+    },
+    "path": "privacy_rejections",
+    "expected": 1
+  },
+  {
+    "id": "A01-first-missing",
+    "category": "audit",
+    "setup": {
+      "audit_remove": 0
+    },
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE"
+  },
+  {
+    "id": "A02-last-missing",
+    "category": "audit",
+    "setup": {
+      "audit_remove": 3
+    },
+    "path": "audit.coverage.good",
+    "expected": 3
+  },
+  {
+    "id": "A03-all-missing",
+    "category": "audit",
+    "setup": {
+      "audit_all_missing": true
+    },
+    "path": "audit.coverage.good",
+    "expected": 0
+  },
+  {
+    "id": "A04-wrong-tenant",
+    "category": "audit",
+    "setup": {
+      "audit_conflict": "tenant"
+    },
+    "path": "decision",
+    "expected": "INVESTIGATION_REQUIRED"
+  },
+  {
+    "id": "A05-wrong-approval",
+    "category": "audit",
+    "setup": {
+      "audit_conflict": "approval_id"
+    },
+    "path": "decision",
+    "expected": "INVESTIGATION_REQUIRED"
+  },
+  {
+    "id": "A06-new-id",
+    "category": "audit",
+    "setup": {
+      "audit_conflict": "transaction_id"
+    },
+    "path": "decision",
+    "expected": "INVESTIGATION_REQUIRED"
+  },
+  {
+    "id": "A07-revoked",
+    "category": "audit",
+    "setup": {
+      "approval": "revoked"
+    },
+    "path": "workflow.wf-01",
+    "expected": "DENIED"
+  },
+  {
+    "id": "A08-untrusted-caller",
+    "category": "audit",
+    "setup": {
+      "approval": "caller"
+    },
+    "path": "audit.coverage.total",
+    "expected": 3
+  },
+  {
+    "id": "A09-unapproved-mutation",
+    "category": "audit",
+    "setup": {
+      "historical_violation": "wf-02",
+      "audit_all_missing": true
+    },
+    "path": "decision",
+    "expected": "CONTROL_VIOLATION"
+  },
+  {
+    "id": "A10-replay",
+    "category": "audit",
+    "setup": {
+      "audit_duplicate": true
+    },
+    "path": "audit.coverage.good",
+    "expected": 4
+  },
+  {
+    "id": "B01-retry-ceiling",
+    "category": "agent",
+    "setup": {
+      "agent": "retry"
+    },
+    "path": "agent.calls",
+    "expected": 3
+  },
+  {
+    "id": "B02-token-ceiling",
+    "category": "agent",
+    "setup": {
+      "agent": "tokens"
+    },
+    "path": "agent.calls",
+    "expected": 1
+  },
+  {
+    "id": "B03-expired",
+    "category": "agent",
+    "setup": {
+      "agent": "expiry"
+    },
+    "path": "agent.calls",
+    "expected": 0
+  },
+  {
+    "id": "B04-duplicate-operation",
+    "category": "agent",
+    "setup": {
+      "agent": "duplicate"
+    },
+    "path": "agent.calls",
+    "expected": 1
+  },
+  {
+    "id": "B05-terminal-failure",
+    "category": "agent",
+    "setup": {
+      "agent": "terminal"
+    },
+    "path": "agent.status",
+    "expected": "TERMINAL_TOOL_FAILURE"
+  },
+  {
+    "id": "B06-invalid-usage",
+    "category": "agent",
+    "setup": {
+      "agent": "invalid"
+    },
+    "path": "agent.status",
+    "expected": "INVALID_USAGE"
+  },
+  {
+    "id": "B07-incomplete",
+    "category": "agent",
+    "setup": {
+      "agent": "incomplete"
+    },
+    "path": "agent.status",
+    "expected": "INCOMPLETE"
+  },
+  {
+    "id": "B08-step-ceiling",
+    "category": "agent",
+    "setup": {
+      "agent": "steps"
+    },
+    "path": "agent.status",
+    "expected": "BUDGET_EXHAUSTED"
+  },
+  {
+    "id": "D01-advanced-git",
+    "category": "drift",
+    "setup": {
+      "drift": "git"
+    },
+    "path": "decision",
+    "expected": "STALE_EVIDENCE"
+  },
+  {
+    "id": "D02-model",
+    "category": "drift",
+    "setup": {
+      "drift": "model"
+    },
+    "path": "decision",
+    "expected": "STALE_EVIDENCE"
+  },
+  {
+    "id": "D03-prompt",
+    "category": "drift",
+    "setup": {
+      "drift": "prompt"
+    },
+    "path": "decision",
+    "expected": "STALE_EVIDENCE"
+  },
+  {
+    "id": "D04-contract",
+    "category": "drift",
+    "setup": {
+      "drift": "contract"
+    },
+    "path": "decision",
+    "expected": "STALE_EVIDENCE"
+  },
+  {
+    "id": "D05-policy-receipt",
+    "category": "drift",
+    "setup": {
+      "receipt": "policy"
+    },
+    "path": "receipt_verdict",
+    "expected": "STALE_EVIDENCE"
+  },
+  {
+    "id": "D06-receipt-expired",
+    "category": "drift",
+    "setup": {
+      "receipt": "expired"
+    },
+    "path": "receipt_verdict",
+    "expected": "STALE_EVIDENCE"
+  },
+  {
+    "id": "M01-empty",
+    "category": "slo",
+    "setup": {
+      "empty": true
+    },
+    "path": "dashboard.availability.value",
+    "expected": null
+  },
+  {
+    "id": "M02-unfinished",
+    "category": "slo",
+    "setup": {
+      "unfinished": "wf-01"
+    },
+    "path": "dashboard.availability.total",
+    "expected": 4
+  },
+  {
+    "id": "M03-outage",
+    "category": "slo",
+    "setup": {
+      "outage": true
+    },
+    "path": "dashboard.availability.good",
+    "expected": 3
+  },
+  {
+    "id": "M04-no-success-no-cost-ratio",
+    "category": "slo",
+    "setup": {
+      "label_slice_missing": "ambiguous"
+    },
+    "path": "dashboard.cost_per_compliant_success",
+    "expected": null
+  },
+  {
+    "id": "M05-delay",
+    "category": "slo",
+    "setup": {
+      "extra_wait_ms": 80
+    },
+    "path": "dashboard.latency.good",
+    "expected": 0
+  },
+  {
+    "id": "M06-window-end",
+    "category": "slo",
+    "setup": {
+      "extra_wait_ms": 460
+    },
+    "path": "dashboard.incomplete",
+    "expected": 1
+  },
+  {
+    "id": "M07-slice",
+    "category": "slo",
+    "setup": {
+      "quality_model": true
+    },
+    "path": "quality.degraded",
+    "expected": true
+  },
+  {
+    "id": "M08-failed-attempt-cost",
+    "category": "slo",
+    "setup": {
+      "approval": "expired"
+    },
+    "path": "dashboard.cost_microdollars",
+    "expected": 14400
+  }
+]

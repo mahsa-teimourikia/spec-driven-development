@@ -3213,7 +3213,7 @@ def check_course_20_multirepository() -> list[str]:
     if len(re.findall(r"^\s{4}category:", quiz_source, flags=re.MULTILINE)) < 268:
         errors.append("Course 20 cumulative quiz must retain at least 268 questions")
     quiz_index = (ROOT / "quiz/index.html").read_text(encoding="utf-8")
-    if not any(label in quiz_index for label in ("Courses 01–20", "Courses 01–21", "Courses 01–22", "Courses 01–23", "Courses 01–24", "Courses 01–25", "Courses 01–26", "Courses 01–27")):
+    if not any(label in quiz_index for label in ("Courses 01–20", "Courses 01–21", "Courses 01–22", "Courses 01–23", "Courses 01–24", "Courses 01–25", "Courses 01–26", "Courses 01–27", "Courses 01–28")):
         errors.append("Course 20 cumulative quiz must identify coverage through Course 20")
     hub = (ROOT / "hub/lessons.js").read_text(encoding="utf-8")
     hub_fragments = [
@@ -3371,7 +3371,7 @@ def check_course_21_parallel_delivery() -> list[str]:
     if len(re.findall(r"^\s{4}category:", quiz_source, flags=re.MULTILINE)) < 282:
         errors.append("Course 21 cumulative quiz must retain at least 282 questions")
     quiz_index = (ROOT / "quiz/index.html").read_text(encoding="utf-8")
-    if not any(label in quiz_index for label in ("Courses 01–21", "Courses 01–22", "Courses 01–23", "Courses 01–24", "Courses 01–25", "Courses 01–26", "Courses 01–27")):
+    if not any(label in quiz_index for label in ("Courses 01–21", "Courses 01–22", "Courses 01–23", "Courses 01–24", "Courses 01–25", "Courses 01–26", "Courses 01–27", "Courses 01–28")):
         errors.append("Course 21 cumulative quiz must identify Courses 01–21")
     hub = (ROOT / "hub/lessons.js").read_text(encoding="utf-8")
     hub_fragments = [
@@ -3536,7 +3536,7 @@ def check_course_22_pr_review_strategy() -> list[str]:
     quiz_source = (ROOT / "quiz/questions.js").read_text(encoding="utf-8")
     if len(re.findall(r"^\s{4}category:", quiz_source, flags=re.MULTILINE)) < 297:
         errors.append("Course 22 cumulative quiz must retain at least 297 questions")
-    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–22", "Courses 01–23", "Courses 01–24", "Courses 01–25", "Courses 01–26", "Courses 01–27")):
+    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–22", "Courses 01–23", "Courses 01–24", "Courses 01–25", "Courses 01–26", "Courses 01–27", "Courses 01–28")):
         errors.append("Course 22 cumulative quiz must identify Courses 01–22")
     hub = (ROOT / "hub/lessons.js").read_text(encoding="utf-8")
     hub_fragments = [
@@ -3685,7 +3685,7 @@ def check_course_23_approval_control() -> list[str]:
     quiz_source = (ROOT / "quiz/questions.js").read_text(encoding="utf-8")
     if len(re.findall(r"^\s{4}category:", quiz_source, flags=re.MULTILINE)) < 312:
         errors.append("Course 23 cumulative quiz must retain at least 312 questions")
-    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–23", "Courses 01–24", "Courses 01–25", "Courses 01–26", "Courses 01–27")):
+    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–23", "Courses 01–24", "Courses 01–25", "Courses 01–26", "Courses 01–27", "Courses 01–28")):
         errors.append("Course 23 cumulative quiz must identify Courses 01–23")
     hub = (ROOT / "hub/lessons.js").read_text(encoding="utf-8")
     hub_fragments = [
@@ -3838,7 +3838,7 @@ def check_course_24_release_governance() -> list[str]:
     quiz_source = (ROOT / "quiz/questions.js").read_text(encoding="utf-8")
     if len(re.findall(r"^\s{4}category:", quiz_source, flags=re.MULTILINE)) < 327:
         errors.append("Course 24 cumulative quiz must retain at least 327 questions")
-    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–24", "Courses 01–25", "Courses 01–26", "Courses 01–27")):
+    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–24", "Courses 01–25", "Courses 01–26", "Courses 01–27", "Courses 01–28")):
         errors.append("Course 24 cumulative quiz must identify Courses 01–24")
     hub = (ROOT / "hub/lessons.js").read_text(encoding="utf-8")
     hub_fragments = [
@@ -3989,7 +3989,7 @@ def check_course_25_ai_governance() -> list[str]:
     quiz_source = (ROOT / "quiz/questions.js").read_text(encoding="utf-8")
     if len(re.findall(r"^\s{4}category:", quiz_source, flags=re.MULTILINE)) < 342:
         errors.append("Course 25 cumulative quiz must retain at least 342 questions")
-    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–25", "Courses 01–26", "Courses 01–27")):
+    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–25", "Courses 01–26", "Courses 01–27", "Courses 01–28")):
         errors.append("Course 25 cumulative quiz must identify Course 25 or a later published course")
     hub = (ROOT / "hub/lessons.js").read_text(encoding="utf-8")
     hub_fragments = [
@@ -4134,7 +4134,7 @@ def check_course_26_architecture_governance() -> list[str]:
     quiz_source = (ROOT / "quiz/questions.js").read_text(encoding="utf-8")
     if len(re.findall(r"^\s{4}category:", quiz_source, flags=re.MULTILINE)) < 357:
         errors.append("Course 26 cumulative quiz must retain at least 357 questions")
-    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–26", "Courses 01–27")):
+    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–26", "Courses 01–27", "Courses 01–28")):
         errors.append("Course 26 cumulative quiz must identify Course 26 or a later published course")
     hub = (ROOT / "hub/lessons.js").read_text(encoding="utf-8")
     hub_fragments = [
@@ -4327,9 +4327,9 @@ def check_course_27_testing_quality() -> list[str]:
         errors.append("Course 27 must retain six documented behavior-failure scenarios")
 
     quiz_source = (ROOT / "quiz/questions.js").read_text(encoding="utf-8")
-    if len(re.findall(r"^\s{4}category:", quiz_source, flags=re.MULTILINE)) != 375:
-        errors.append("Course 27 cumulative quiz must contain 375 questions")
-    if "Courses 01–27" not in (ROOT / "quiz/index.html").read_text(encoding="utf-8"):
+    if len(re.findall(r"^\s{4}category:", quiz_source, flags=re.MULTILINE)) < 375:
+        errors.append("Course 27 cumulative quiz must retain at least 375 questions")
+    if not any(label in (ROOT / "quiz/index.html").read_text(encoding="utf-8") for label in ("Courses 01–27", "Courses 01–28")):
         errors.append("Course 27 cumulative quiz must identify Courses 01–27")
     hub = (ROOT / "hub/lessons.js").read_text(encoding="utf-8")
     hub_fragments = [
@@ -4342,6 +4342,54 @@ def check_course_27_testing_quality() -> list[str]:
         errors.append("Course 27 Learning Hub entry is incomplete or points outside the workshop package")
     return errors
 
+
+
+def check_course_28_runtime_assurance() -> list[str]:
+    scenario = ROOT / "curriculum/advanced/04-observability-agentic-sdd/northstar-observability"
+    required = (
+        "README.md", "observability.ipynb", "lab.py", "requirements/runtime-obligations.json",
+        "requirements/slo-contract.json", "requirements/operational-response-policy.json",
+        "contracts/telemetry-event.schema.json", "contracts/runtime-evidence.schema.json",
+        "contracts/audit-event.schema.json", "contracts/deployment-manifest.schema.json",
+        "scenarios/golden.json", "scenarios/adversarial.json", "evidence/manifest.json",
+        "datasets/quality-observations.jsonl", "infrastructure/docker-compose.yml",
+        "workshop/starter/operational-assurance.json", "workshop/reference/operational-assurance.json",
+    )
+    missing = [item for item in required if not (scenario / item).is_file()]
+    if missing:
+        return [f"Course 28 missing {item}" for item in missing]
+    run = subprocess.run([sys.executable, str(scenario / "lab.py")],
+                         cwd=ROOT, capture_output=True, text=True, check=False)
+    if run.returncode:
+        return [f"Course 28 lab failed: {run.stderr}"]
+    result = json.loads(run.stdout)
+    errors = []
+    for name, count in (("golden", 18), ("adversarial", 48)):
+        portfolio = result[name]
+        if portfolio["passed"] != count or portfolio["total"] != count:
+            errors.append(f"Course 28 {name} portfolio failed: " + str(
+                [case for case in portfolio["results"] if not case["passed"]]
+            ))
+    report = result["reference"]
+    if (report["decision"] != "CONFORMANT_WITHIN_OBSERVED_SCOPE"
+            or report["audit"]["coverage"] != {"good": 4, "total": 4, "value": 1.0}
+            or report["response"]["execution_authorized"] is not False
+            or result["baseline_trace"]["observed"] != 0
+            or report["trace"]["observed"] != 20
+            or len(report["deployment"]["components"]) != 4):
+        errors.append("Course 28 baseline or governed runtime result does not match the reference contract")
+    if result["adversarial"]["categories"] != {
+        "trace": 8, "privacy": 8, "audit": 10, "agent": 8, "drift": 6, "slo": 8,
+    }:
+        errors.append("Course 28 adversarial category populations changed")
+    if "course28," not in (ROOT / "hub/lessons.js").read_text(encoding="utf-8"):
+        errors.append("Course 28 is missing from Learning Hub navigation")
+    quiz = (ROOT / "quiz/questions.js").read_text(encoding="utf-8")
+    if len(re.findall(r"^\s{4}category:", quiz, flags=re.MULTILINE)) != 381:
+        errors.append("Course 28 cumulative quiz must contain 381 questions")
+    if quiz.count("category: 'Course 28 ") != 6:
+        errors.append("Course 28 requires six checkpoint questions")
+    return errors
 
 
 def main() -> None:
@@ -4377,6 +4425,7 @@ def main() -> None:
         "Course 25 AI governance": check_course_25_ai_governance,
         "Course 26 architecture governance": check_course_26_architecture_governance,
         "Course 27 testing and quality": check_course_27_testing_quality,
+        "Course 28 runtime assurance": check_course_28_runtime_assurance,
         "diagrams": render_and_validate_diagrams,
         "labs": run_labs,
         "repository labs": run_repository_labs,

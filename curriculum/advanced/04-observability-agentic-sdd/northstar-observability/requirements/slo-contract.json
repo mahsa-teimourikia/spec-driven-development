@@ -1,0 +1,13 @@
+{
+  "revision": "WORKFLOW-SLO@1",
+  "availability_target": "0.95",
+  "latency_limit_ms": 120,
+  "latency_target": "0.95",
+  "quality_target": "0.5",
+  "protected_slice_target": "1.0",
+  "protected_slice": "ambiguous",
+  "owner": "Northstar SRE and AI Quality",
+  "eligibility": "registered workflows received during [start_ms, end_ms); unfinished workflows stay in the denominator",
+  "latency_population": "eligible completed workflows; separately report excluded incomplete workflows",
+  "cost_unit": "fixture microdollars including failed attempts, ingest and review"
+}

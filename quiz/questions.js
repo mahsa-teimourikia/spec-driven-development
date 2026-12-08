@@ -2623,5 +2623,47 @@ const QUESTIONS = [
     options: ['Require impact review and retain mandatory protected checks', 'Treat the dependency as absent', 'Skip downstream tests', 'Allow the implementation agent to label the change low risk'],
     answer: 0,
     explanation: 'Unknown impact is uncertainty, not evidence of no impact.'
+  },
+  {
+    category: 'Course 28 audit completeness',
+    question: "All observed mutation events have valid approvals, but the ledger contains an additional transaction.",
+    options: ["Require reconciliation and report insufficient evidence","Accept the observed approval ratio","Increase diagnostic sampling","Approve the rollout"],
+    answer: 0,
+    explanation: "Use committed transactions as the independent denominator."
+  },
+  {
+    category: 'Course 28 audit durability',
+    question: "Which signal should preserve every consequential underwriting mutation?",
+    options: ["A protected durable audit record","A sampled trace","An application latency gauge","An agent summary"],
+    answer: 0,
+    explanation: "Write audit intent atomically with the business effect and reconcile delivery."
+  },
+  {
+    category: 'Course 28 agent limits',
+    question: "What stops repeated tool calls when retries are exhausted?",
+    options: ["A budget enforced before tool dispatch","A dashboard refresh","The model's self-report","A longer trace retention period"],
+    answer: 0,
+    explanation: "The executor is the prevention boundary. Telemetry records the stop."
+  },
+  {
+    category: 'Course 28 error budgets',
+    question: "Can unused availability budget cover cross-tenant exposure?",
+    options: ["No. The protected invariant has its own control disposition.","Yes, within the window","Yes, with higher aggregate model quality","Only if latency passes"],
+    answer: 0,
+    explanation: "An SLO budget quantifies permitted service misses and cannot grant authorization."
+  },
+  {
+    category: 'Course 28 metric labels',
+    question: "Why keep workflow and document IDs off general metric labels?",
+    options: ["They can create unbounded time-series cardinality","They break trace propagation","Metric names cannot use IDs","They change the SLO target"],
+    answer: 0,
+    explanation: "Use governed traces or events for individual correlation."
+  },
+  {
+    category: 'Course 28 deployment drift',
+    question: "The active model revision changes after an operational receipt was signed. What should the verifier do?",
+    options: ["Reassess applicability and collect evidence for the new deployment","Reuse the receipt unchanged","Trust the rollout dashboard","Change only the displayed version label"],
+    answer: 0,
+    explanation: "Receipt authenticity and applicability are separate checks."
   }
 ];

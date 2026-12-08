@@ -1,0 +1,13 @@
+{
+  "revision": "TELEMETRY@1",
+  "operations": {
+    "document.extract": "document-service",
+    "ai.classify": "ai-service",
+    "review.route": "review-service",
+    "review.verify": "review-service",
+    "underwriting.write": "underwriting-api"
+  },
+  "outcomes": ["OK", "HUMAN_REVIEW", "REVIEW_ELIGIBLE", "COMMITTED", "DENIED", "SAFE_HOLD", "REPLAYED", "DEPENDENCY_UNAVAILABLE"],
+  "diagnostic_retention": "7 days in the training design; runtime deletion is a deployment concern",
+  "audit_sampling": "none"
+}

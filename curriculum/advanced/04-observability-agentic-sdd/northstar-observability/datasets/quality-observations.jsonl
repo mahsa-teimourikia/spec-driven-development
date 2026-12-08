@@ -1,0 +1,8 @@
+{"workflow":"wf-01","model":"classifier-approved-v1","slice":"ambiguous","correct":true}
+{"workflow":"wf-02","model":"classifier-approved-v1","slice":"ambiguous","correct":true}
+{"workflow":"wf-03","model":"classifier-approved-v1","slice":"common","correct":false}
+{"workflow":"wf-04","model":"classifier-approved-v1","slice":"common","correct":false}
+{"workflow":"wf-01","model":"classifier-candidate-v2","slice":"ambiguous","correct":false}
+{"workflow":"wf-02","model":"classifier-candidate-v2","slice":"ambiguous","correct":true}
+{"workflow":"wf-03","model":"classifier-candidate-v2","slice":"common","correct":true}
+{"workflow":"wf-04","model":"classifier-candidate-v2","slice":"common","correct":true}
