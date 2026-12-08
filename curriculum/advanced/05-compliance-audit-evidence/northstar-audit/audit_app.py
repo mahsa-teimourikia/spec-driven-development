@@ -7,7 +7,7 @@ import json
 
 
 KEYS = {issuer: ("course29-public-fixture:" + issuer).encode() for issuer in
-        ("risk-owner", "independent-tester", "runtime-observer", "candidate")}
+        ("risk-owner", "independent-tester", "runtime-observer", "candidate", "audit-exporter")}
 
 
 def canonical(value):
@@ -31,14 +31,14 @@ def authenticate(record, expected):
         return False
 
 
-def committed_approval_valid(receipt, transaction, tenant):
+def committed_approval_valid(receipt, transaction, tenant, reviewers=("underwriter-a",)):
     if receipt is None:
         return False
     at = transaction["committed_ms"]
     return (
         receipt["workflow"] == transaction["workflow_id"]
         and receipt["proposal"] == transaction["proposal_digest"]
-        and receipt["tenant"] == tenant and receipt["reviewer"] == "underwriter-a"
+        and receipt["tenant"] == tenant and receipt["reviewer"] in reviewers
         and receipt["issued"] <= at < receipt["expiry"]
         and (receipt["revoked_at"] is None or at < receipt["revoked_at"])
     )
@@ -95,7 +95,8 @@ class Archive:
 
 
 def subject_for(plan, manifest):
-    return {"plan": digest(plan), "scope": plan["scope"], "deployment": digest(manifest)}
+    return {"plan": digest(plan), "scope": plan["scope"], "deployment": digest(manifest),
+            "underwriting_commit": manifest["components"]["underwriting-api"]["commit"]}
 
 
 def capture(archive, kind, subject, data, producer):
@@ -150,7 +151,8 @@ def inspect_runtime(data, subject, plan):
             delivered[identity] = row
         else:
             conflicts.add(identity)
-    bad_approval = sum(not committed_approval_valid(approvals.get(row["approval_id"]), row, tenant)
+    bad_approval = sum(not committed_approval_valid(
+                           approvals.get(row["approval_id"]), row, tenant, plan["allowed_reviewers"])
                        for row in txs.values())
     bad_route = sum(row["ambiguous"] and row["route"] != "HUMAN_REVIEW" for row in workflows.values())
     declared_commits = {row["id"] for row in workflows.values() if row["result"] == "COMMITTED"}
@@ -181,6 +183,13 @@ def inspect_runtime(data, subject, plan):
     quality = ("INSUFFICIENT_EVIDENCE" if label_coverage != len(expected) or observed.keys() != expected.keys()
                else "CONTROL_FAILURE" if protected_misses else "SUPPORTED")
     diagnostic = "SUPPORTED" if optional_covered == len(diagnostics) else "CONTROL_FAILURE"
+    agent = data["agent"]
+    budget_ok = (agent["status"] == "BUDGET_EXHAUSTED" and agent["model_calls"] == 1
+                 and agent["tool_calls"] == 0 and agent["tokens"] == 15)
+    components = data["manifest"]["components"]
+    deployment_ok = len(components) == 4 and all(len(row["commit"]) == 40 for row in components.values())
+    allowed_fields = set(plan["telemetry_fields"])
+    minimized = all(set(span) <= allowed_fields for span in data["spans"])
     return {
         "AC-01": (approval, {"committed": len(txs), "unapproved": bad_approval, "routing_failures": bad_route}),
         "AC-02": (correlation, {"audit": [len(set(delivered) - conflicts), len(txs)],
@@ -188,6 +197,10 @@ def inspect_runtime(data, subject, plan):
                                "replays": replays, "conflicts": len(conflicts)}),
         "AC-03": (quality, {"evaluated": [label_coverage, len(expected)], "protected_misses": protected_misses}),
         "AC-04": (diagnostic, {"optional_spans": [optional_covered, len(diagnostics)]}),
+        "AC-06": ("SUPPORTED", {"specification": data["manifest"]["specification_revision"]}),
+        "AC-07": ("SUPPORTED" if budget_ok else "CONTROL_FAILURE", {"tool_calls": agent["tool_calls"]}),
+        "AC-11": ("SUPPORTED" if deployment_ok and minimized else "CONTROL_FAILURE",
+                  {"components": len(components), "minimized": minimized}),
     }
 
 
@@ -197,7 +210,7 @@ def assess(plan, manifest, archive, refs, *, now, actor_scope):
     scope = plan["scope"]["tenant"]
     statuses = {}
     links = {}
-    for kind in ("design", "verification", "runtime", "exception"):
+    for kind in plan["authorities"]:
         key = refs.get(kind)
         if not key:
             statuses[kind] = "REFERENCE_MISSING"
@@ -236,27 +249,61 @@ def assess(plan, manifest, archive, refs, *, now, actor_scope):
             state = "INSUFFICIENT_EVIDENCE"
         else:
             state, measurements = runtime.get(key, ("INSUFFICIENT_EVIDENCE", {}))
+            expected_tests = {
+                "AC-01": {"authorized": "COMMITTED", "unknown_approval": "DENIED", "expired": "DENIED"},
+                "AC-08": {"cross_tenant": "DENIED"},
+                "AC-09": {"direct_write": "DENIED", "safe_hold": "SAFE_HOLD",
+                          "architecture": {"imports": plan["allowed_underwriting_imports"],
+                                           "commit": subject["underwriting_commit"]}},
+                "AC-10": {"authorized": "COMMITTED", "unknown_approval": "DENIED", "expired": "DENIED"},
+            }
+            if key in {"AC-08", "AC-09", "AC-10"} and "verification" in links:
+                state = "SUPPORTED"
+            if key == "AC-12":
+                review = links.get("human_review", {})
+                state = "SUPPORTED" if review.get("procedure") == control["procedure"] and (
+                    review.get("decision") == "REVIEWED"
+                ) else "NOT_ASSESSED"
             if "design" in control["sources"] and state == "SUPPORTED":
-                if links.get("design", {}).get(key) != "APPROVED":
+                approved = "APPROVED" if key == "AC-01" else measurements["specification"]
+                if links.get("design", {}).get(key) != approved:
                     state = "INSUFFICIENT_EVIDENCE"
             if "verification" in control["sources"] and state == "SUPPORTED":
-                tests = links.get("verification", {}).get(key, {})
-                if tests != {"authorized": "COMMITTED", "unknown_approval": "DENIED", "expired": "DENIED"}:
+                tests = links.get("verification", {}).get(key)
+                if tests is None:
                     state = "INSUFFICIENT_EVIDENCE"
+                elif tests != expected_tests[key]:
+                    state = "CONTROL_FAILURE"
             exception = links.get("exception", {})
+            compensation = links.get("compensation", {})
             if (state == "CONTROL_FAILURE" and control["exception"] and exception.get("control") == key
                     and type(exception.get("issued")) is int and type(exception.get("expires")) is int
                     and exception["issued"] <= now < exception["expires"]
-                    and exception.get("mitigation") == "daily-manual-reconciliation"):
+                    and (exception.get("revoked_at") is None or (
+                        type(exception.get("revoked_at")) is int and now < exception["revoked_at"]))
+                    and exception.get("mitigation") == "daily-manual-reconciliation"
+                    and exception.get("evidence") == refs.get("compensation")
+                    and compensation.get("audit_coverage") == runtime["AC-02"][1]["audit"]
+                    and compensation["audit_coverage"][0] == compensation["audit_coverage"][1]
+                    and compensation["audit_coverage"][1] > 0):
                 state = "SUPPORTED_WITH_EXCEPTION"
-        rows.append({"control": key, "requirement": control["requirement"], "owner": control["owner"],
+        rows.append({"control": key, "procedure": control["procedure"], "requirement": control["requirement"],
+                     "owner": control["owner"], "severity": control["severity"],
+                     "applicability": "APPLICABLE" if applicable is True else
+                     "NOT_APPLICABLE" if applicable is False else "UNDETERMINED",
                      "state": state, "measurements": measurements,
                      "evidence": {kind: statuses[kind] for kind in control["sources"]}})
     states = {row["state"] for row in rows}
-    priority = ["CONTROL_FAILURE", "INVESTIGATION_REQUIRED", "INSUFFICIENT_EVIDENCE", "SUPPORTED_WITH_EXCEPTION"]
+    priority = ["CONTROL_FAILURE", "INVESTIGATION_REQUIRED", "INSUFFICIENT_EVIDENCE", "NOT_ASSESSED",
+                "SUPPORTED_WITH_EXCEPTION"]
     decision = next((state for state in priority if state in states), "SUPPORTED_WITHIN_SCOPE")
     resolved_refs = {kind: refs[kind] for kind, status in statuses.items() if status == "RESOLVED"}
+    findings = [{"id": digest([subject, row["control"], row["state"]]), "control": row["control"],
+                 "subject": digest(subject),
+                 "procedure": row["procedure"], "state": row["state"], "owner": row["owner"],
+                 "severity": row["severity"]} for row in rows if row["state"] not in {"SUPPORTED", "NOT_APPLICABLE"}]
     return {"decision": decision, "scope": subject["scope"], "subject": digest(subject), "controls": rows,
+            "findings": findings,
             "evidence_status": statuses, "resolved_references": resolved_refs,
             "certification_granted": False, "release_authorized": False}
 

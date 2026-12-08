@@ -1,0 +1,180 @@
+[
+  {
+    "id": "catalog-effective",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "SUPPORTED_WITHIN_SCOPE",
+    "reason_path": "controls.0.state",
+    "reason": "SUPPORTED"
+  },
+  {
+    "id": "not-applicable",
+    "action": "fixture",
+    "path": "controls.4.applicability",
+    "expected": "NOT_APPLICABLE",
+    "reason_path": "controls.4.state",
+    "reason": "NOT_APPLICABLE"
+  },
+  {
+    "id": "unknown-applicability",
+    "action": "scope",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "classification",
+    "value": null,
+    "reason_path": "controls.0.applicability",
+    "reason": "UNDETERMINED"
+  },
+  {
+    "id": "verification-absent",
+    "action": "drop",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "verification",
+    "reason_path": "evidence_status.verification",
+    "reason": "REFERENCE_MISSING"
+  },
+  {
+    "id": "operations-absent",
+    "action": "drop",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "runtime",
+    "reason_path": "evidence_status.runtime",
+    "reason": "REFERENCE_MISSING"
+  },
+  {
+    "id": "critical-failure",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "value": "unapproved-commit",
+    "reason_path": "controls.0.measurements.unapproved",
+    "reason": 1
+  },
+  {
+    "id": "active-exception",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "SUPPORTED_WITH_EXCEPTION",
+    "value": "valid-exception",
+    "reason_path": "controls.3.state",
+    "reason": "SUPPORTED_WITH_EXCEPTION"
+  },
+  {
+    "id": "expired-exception",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "value": "expired-exception",
+    "reason_path": "controls.3.state",
+    "reason": "CONTROL_FAILURE"
+  },
+  {
+    "id": "missing-compensation",
+    "action": "exception-delete",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "compensation",
+    "reason_path": "evidence_status.compensation",
+    "reason": "REFERENCE_MISSING"
+  },
+  {
+    "id": "valid-at-commit",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "SUPPORTED_WITHIN_SCOPE",
+    "value": "revoked-after",
+    "reason_path": "controls.0.measurements.unapproved",
+    "reason": 0
+  },
+  {
+    "id": "revoked-at-commit",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "value": "revoked-at",
+    "reason_path": "controls.0.measurements.unapproved",
+    "reason": 1
+  },
+  {
+    "id": "period-gap",
+    "action": "history",
+    "path": "complete",
+    "expected": false,
+    "value": {
+      "missing_later": true
+    },
+    "reason_path": "segments.1.reason",
+    "reason": "PERIOD_CAPTURE_MISSING"
+  },
+  {
+    "id": "shared-runtime",
+    "action": "fixture",
+    "path": "controls.1.evidence.runtime",
+    "expected": "RESOLVED",
+    "reason_path": "controls.2.evidence.runtime",
+    "reason": "RESOLVED"
+  },
+  {
+    "id": "wrong-deployment",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "value": "deployment-drift",
+    "reason_path": "evidence_status.runtime",
+    "reason": "WRONG_SUBJECT"
+  },
+  {
+    "id": "object-unavailable",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "value": "missing-object",
+    "reason_path": "evidence_status.runtime",
+    "reason": "OBJECT_MISSING"
+  },
+  {
+    "id": "artifact-altered",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "value": "archive-tamper",
+    "reason_path": "evidence_status.runtime",
+    "reason": "OBJECT_DIGEST_MISMATCH"
+  },
+  {
+    "id": "untrusted-producer",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "value": "wrong-producer",
+    "reason_path": "evidence_status.runtime",
+    "reason": "UNTRUSTED_PRODUCER"
+  },
+  {
+    "id": "remediation-unverified",
+    "action": "remediate",
+    "path": "state",
+    "expected": "OPEN"
+  },
+  {
+    "id": "fresh-workspace",
+    "action": "bundle",
+    "path": "matches",
+    "expected": true,
+    "field": "copy",
+    "reason_path": "reason",
+    "reason": "REPRODUCED"
+  },
+  {
+    "id": "result-rewritten",
+    "action": "bundle",
+    "path": "matches",
+    "expected": false,
+    "field": "packet.json",
+    "value": "resigned",
+    "reason_path": "reason",
+    "reason": "RECONSTRUCTION_MISMATCH"
+  }
+]

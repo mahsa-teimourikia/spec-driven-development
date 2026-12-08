@@ -4406,8 +4406,13 @@ def check_course_29_audit() -> list[str]:
     failures = [case for case in result.get("portfolio", []) if not case["passed"]]
     if process.returncode or (result.get("passed"), result.get("total")) != (22, 22):
         return [f"Course 29 audit cases failed: {failures} {process.stderr}"]
+    for suite, count in (("golden", 20), ("adversarial", 60)):
+        results = result.get("suites", {}).get(suite, {})
+        if (results.get("passed"), results.get("total")) != (count, count):
+            return [f"Course 29 {suite} case population is incomplete"]
     report = result["reference"]
     if (report["decision"] != "SUPPORTED_WITHIN_SCOPE" or not report["replay_matches"]
+            or len(report.get("controls", [])) != 12
             or report["certification_granted"] is not False or report["release_authorized"] is not False):
         return ["Course 29 audit scope, replay, or authority boundary failed"]
     questions = (ROOT / "quiz/questions.js").read_text(encoding="utf-8")

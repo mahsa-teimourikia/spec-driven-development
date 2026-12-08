@@ -3,6 +3,7 @@
 from copy import deepcopy
 import importlib.util
 from pathlib import Path
+import shutil
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -87,7 +88,7 @@ class Course29Tests(unittest.TestCase):
         self.archive.holds[key] = seal(body, "candidate")
         self.assertFalse(self.archive.held(key, "tenant-a", 2000))
         self.archive.holds[key] = seal(body, "risk-owner")
-        self.assertEqual(self.archive.purge(scope="tenant-a", now=2100, retain_until=2000), 2)
+        self.assertEqual(self.archive.purge(scope="tenant-a", now=2100, retain_until=2000), 3)
         self.assertIn(key, self.archive.objects)
         self.assertEqual(self.audit(now=2100)["evidence_status"]["runtime"], "STALE_EVIDENCE")
         self.assertEqual(self.archive.purge(scope="tenant-a", now=2400, retain_until=2000), 1)
@@ -98,6 +99,59 @@ class Course29Tests(unittest.TestCase):
             first, second = root / "first", root / "second"
             lab.export_packet(first)
             lab.export_packet(second)
-            for filename in ("packet.json", "archive.json"):
+            for filename in ("manifest.json", "packet.json", "archive.json"):
                 self.assertEqual((first / filename).read_bytes(), (second / filename).read_bytes())
-            self.assertTrue(lab.replay_packet(first)["matches"])
+            with TemporaryDirectory() as independent:
+                isolated = Path(independent) / "copied"
+                shutil.copytree(first, isolated)
+                shutil.rmtree(first)
+                self.assertTrue(lab.replay_packet(isolated)["matches"])
+
+    def test_period_resolves_two_scopes_and_exposes_missing_interval(self):
+        period = lab.historical_case()
+        self.assertEqual([(row["policy"], row["decision"]) for row in period["segments"]],
+                         [("AUDIT-POLICY@1", "SUPPORTED_WITHIN_SCOPE"),
+                          ("AUDIT-POLICY@2", "CONTROL_FAILURE")])
+        self.assertIn("AC-03", {row["control"] for row in period["segments"][1]["findings"]})
+        self.assertEqual(lab.historical_case(missing_later=True)["segments"][1]["reason"],
+                         "PERIOD_CAPTURE_MISSING")
+
+    def test_missing_evidence_and_irrelevant_exception_cannot_mask_critical_failure(self):
+        plan, manifest, archive, refs = lab.acquire("unapproved-commit")
+        refs["exception"] = capture(archive, "exception", subject_for(plan, manifest),
+                                    {"control": "AC-04"}, "risk-owner")
+        refs.pop("verification")
+        result = assess(plan, manifest, archive, refs, now=1200, actor_scope="tenant-a")
+        self.assertEqual(result["decision"], "CONTROL_FAILURE")
+        self.assertTrue(any(row["control"] == "AC-01" for row in result["findings"]))
+
+    def test_control_catalog_is_bound_to_manifest(self):
+        from bundle import evaluator_identity, verify_bundle
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "bundle"
+            lab.export_packet(path)
+            self.plan["controls"].pop(0)
+            result = verify_bundle(path, self.plan, self.manifest, evaluator=evaluator_identity(ROOT))
+            self.assertEqual(result["reason"], "ASSESSMENT_SCOPE_MISMATCH")
+
+    def test_distinct_adversarial_transformations(self):
+        import json
+        from collections import Counter
+        from portfolio import CATEGORY_TARGETS
+
+        cases = json.loads((ROOT / "scenarios/adversarial.json").read_text())
+        identities = {digest({key: value for key, value in case.items()
+                              if key not in {"id", "category", "path", "expected"}}) for case in cases}
+        self.assertEqual(len(identities), 60)
+        self.assertEqual(Counter(case["category"] for case in cases), CATEGORY_TARGETS)
+
+    def test_privacy_boundary_rejects_raw_document_before_export(self):
+        from bundle import evaluator_identity, write_bundle
+        self.change_runtime(lambda data: data.update(raw_document="synthetic record"))
+        packet = make_packet(self.refs, self.audit())
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "bundle"
+            with self.assertRaisesRegex(ValueError, "EXPORT_REJECTED"):
+                write_bundle(path, self.plan, self.manifest, self.archive, packet,
+                             evaluator=evaluator_identity(ROOT))
+            self.assertFalse(path.exists())

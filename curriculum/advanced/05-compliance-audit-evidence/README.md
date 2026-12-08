@@ -1,6 +1,6 @@
-# Course 29 — Compliance and Audit Evidence for Agentic SDD
+# Course 29 — Compliance Engineering and Reproducible Audit Evidence for Agentic SDD
 
-Advanced · Enterprise Controls · Northstar Mutual · AUDIT-2800
+Advanced · Enterprise Controls · Northstar Mutual · AI-2800 / AUDIT-2800
 
 Start with the [guided notebook](northstar-audit/compliance_audit.ipynb) and the [reproducible lab](northstar-audit/README.md). Bring approval gates from Course 23, release and governance policies from Courses 24–26, [independent testing](../03-testing-quality-agentic-sdd/README.md), and [operational assurance](../04-observability-agentic-sdd/README.md). The lab uses Python 3.10, Git, and SQLite with synthetic data and public training keys.
 
@@ -23,6 +23,10 @@ By the end, derive an applicable control set, define the proof required for each
 
 Design evidence shows how a control should operate. Implementation evidence establishes what was executed. Operating evidence concerns the population in the assessed period. One valid outcome cannot substitute for the other two. Assessors combine artifact examination, interviews and tests where appropriate. The lab exercises artifact examination and testing. [NIST SP 800-53A](https://csrc.nist.gov/pubs/sp/800/53/a/r5/final)
 
+Governance assigns the owner and decision rights. Policy as code can prevent a prohibited operation. Compliance engineering establishes which obligations apply and whether the prevention, detection, or correction controls actually operated. The [12-control catalog](northstar-audit/requirements/audit-plan.json) and [crosswalk](northstar-audit/requirements/obligation-crosswalk.json) link each local obligation to an accountable owner and a procedure. AC-12 depends on an accountable human assessment record. Without it, the result is `NOT_ASSESSED`.
+
+An external framework crosswalk records the relevant objective, jurisdiction, version, effective date, and interpretation owner. Different obligations may reuse a control or evidence object while requiring distinct assessment judgments. Start with the authoritative source and the system's actual context. The lab models internal Northstar policy. [EU AI Act official text](https://eur-lex.europa.eu/eli/reg/2024/1689/oj) · [ISO/IEC 42001](https://www.iso.org/standard/42001) · [NIST AI RMF](https://www.nist.gov/itl/ai-risk-management-framework)
+
 ## Executable architecture
 
 ```mermaid
@@ -38,16 +42,18 @@ flowchart LR
 
 The [audit plan](northstar-audit/requirements/audit-plan.json) fixes the tenant, deployment environment, half-open observation window, controls, and admissible producers. The production equivalent would establish those from protected policy and identity services. A copied packet is an input to the assessor. It cannot select the plan, alter the active deployment or treat missing data as out of scope.
 
-1. Run the four Course 28 services. Collect the committed ledger, approvals, audit, traces and labels from independent fixture boundaries.
+1. Run the four Course 28 services. Collect the committed ledger, approvals, audit, traces and labels from independent fixture boundaries. An AST scan of the exact Git object checks the small underwriting module's import boundary alongside the denied-write and safe-hold experiments. The scan covers static imports in the training module.
 2. Record the evidence at its content digest. Each evidence envelope also binds its type, producer and exact subject. A valid producer identity does not exempt the record from population and correctness checks.
 3. Resolve each reference and check access, retention, bytes, signature, issuer, subject and freshness. Then recompute the result from the retrieved records.
-4. Compare the recomputed report with the packet. Two workers with the same acquired evidence, plan, deployment and assessment time should reconstruct the same report.
+4. Build a signed export manifest that binds the packet and archive hashes to the plan, deployment, evaluator and assessment time. Reproduce the packet from a fresh workspace with the expected trust material supplied outside it.
 
 ### Applicability and time
 
 A known false applicability condition can be marked `NOT_APPLICABLE`. An unanswered condition is uncertainty. The external payments control demonstrates the first case. An approval is valid at commit when issuance is inclusive, expiry is exclusive, and the effective revocation time is later than commit or absent. Revocation at the commit instant invalidates that approval in this model. Production systems need a trustworthy ordering for same-time events and immutable lifecycle history.
 
 Course 28 supplies actual service execution in the lab. Its fixture approval store has a revocation flag. Course 29 uses explicit synthetic lifecycle records for the before, at and after experiments. A Boolean flag alone cannot establish an effective timestamp.
+
+For a period, resolve both valid time and knowledge time. The [historical case](northstar-audit/requirements/deployment-history.json) divides a logical window into two deployments. The first segment uses policy v1 and retains a valid approval later revoked. The second uses policy v2, a new reviewer allowlist and the second classifier revision. It includes incomplete audit delivery and a protected-slice regression. The verifier reports each segment separately. A missing capture, late-known policy or overlapping authority interval leaves an explicit gap.
 
 ### Completeness and contradiction
 
@@ -59,7 +65,7 @@ A protected evaluation slice can still look healthy after a missing observation.
 
 Freshness answers whether evidence is usable for the assessment. Retention answers whether the record must still be available. A retention hold can preserve a record past its normal retention deadline. It does not renew the assessment window. Archive access remains scoped under a hold. In production, include replicas, restore access, key lifetime, and independently logged disposal decisions.
 
-A valid scoped exception with an approved mitigation can change the disposition of the optional diagnostics control. An expired exception or an attempt to waive the protected approval control leaves the failure in place. Review the individual control rows even when the packet has a single escalation disposition.
+A valid scoped exception can change the disposition of optional diagnostics after the evaluator retrieves and checks the independently produced compensating evidence. An expired, revoked, or incorrectly scoped exception leaves the finding visible. Remediation remains open until reassessment supports the same control and historical subject. A ticket status is work tracking. Closure is an assessment decision.
 
 ## Technology and production trade-offs
 
@@ -70,7 +76,7 @@ A valid scoped exception with an approved mitigation can change the disposition 
 | Continuous acquisition and verified snapshots | Operational evidence at a known deployment and time | Collector loss, cost, consistency and source changes need monitoring |
 | Governed attestations and artifact provenance | Artifact identity across build, verification and audit | Does not establish operating control effectiveness by itself |
 
-Machine-readable catalogs and assessment results have a defined place in [NIST OSCAL](https://pages.nist.gov/OSCAL/). The lab uses a compact Northstar JSON format and is not an OSCAL exporter. The [NIST AI RMF](https://www.nist.gov/itl/ai-risk-management-framework) offers a risk management frame for governing and measuring AI systems. Apply framework mappings with accountable owners and review them against the actual operating context. Software build provenance is explored next in Course 30.
+Machine-readable catalogs and assessment results have a defined place in [NIST OSCAL](https://pages.nist.gov/OSCAL/). The optional lab projection validates against the pinned official [OSCAL 1.1.3 assessment-results schema](https://github.com/usnistgov/OSCAL/releases/tag/v1.1.3). It links evidence digests and retains the richer Northstar disposition as a property. A receiving environment still needs the corresponding assessment plan and objective definitions. Schema validation verifies structure. Software build provenance is explored next in Course 30.
 
 ## Experiments and evidence quality
 
@@ -78,7 +84,9 @@ Machine-readable catalogs and assessment results have a defined place in [NIST O
 - Remove a required correlation event, an optional span, and one protected label. Describe why these yield different control rows.
 - Re-evaluate a past transaction with revocation before, at, and after commit. Explain why assessment time does not replace commit time.
 - Retain evidence under a scoped hold and replay after freshness expiry. Verify that storage and assessment validity are independent.
-- Run the 22 labelled cases. This population measures fixture regression coverage. It has no inference to production defect rates.
+- Run the 20 golden and 60 adversarial cases. Compare decision and supporting reasons in the golden suite. Use bounded populations and distinguish tested, effective, excepted, failed, and unknown controls. A mix of passing controls cannot override a critical failure.
+
+Use full-population reconciliation where committed effects can be enumerated. If an independent review requires sampling, record the sampling frame, interval, selection rule, coverage and uncertainty. Even zero observed exceptions in 300 independent random observations gives a one-sided 95% binomial upper bound near 1% under its assumptions. That calculation does not establish that a protected authorization invariant had no production violations.
 
 For production, replace local public fixture keys with managed workload identity and keys, use durable scoped archives and object-version trust, preserve independent snapshots with reconciliation watermarks, verify access on each lookup, and test replay after restore. Restrict the exported bundle to the evidence minimum. Place legal and retention decisions with the appropriate experts.
 

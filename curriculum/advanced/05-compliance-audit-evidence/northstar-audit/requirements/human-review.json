@@ -1,0 +1,6 @@
+{
+  "procedure": "AP-12",
+  "decision": "REVIEWED",
+  "basis": "Synthetic accountable reviewer decision for the training case",
+  "scope_limit": "Human judgment is an input to assessment and is not an automated test."
+}

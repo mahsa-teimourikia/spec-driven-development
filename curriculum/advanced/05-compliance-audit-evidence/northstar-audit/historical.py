@@ -1,0 +1,77 @@
+"""Period-based policy and deployment resolution using independent history."""
+
+from copy import deepcopy
+
+from audit_app import assess, digest
+
+
+def effective_record(records, at, known_at):
+    """Select by valid time and knowledge time, fail closed on gaps or overlaps."""
+    matches = [row for row in records if row["start"] <= at < row["end"]
+               and row.get("recorded_at", row["start"]) <= known_at]
+    return matches[0] if len(matches) == 1 else None
+
+
+def period_report(history, captures, *, known_at):
+    start, end = history["period"]
+    segments = sorted(history["segments"], key=lambda row: row["start"])
+    boundaries = sorted({start, end, *(point for row in segments for point in (row["start"], row["end"])
+                                       if start < point < end)})
+    results = []
+    for lower, upper in zip(boundaries, boundaries[1:]):
+        entry = effective_record(segments, lower, known_at)
+        if entry is None or (entry["start"], entry["end"]) != (lower, upper):
+            results.append({"window": [lower, upper], "decision": "INSUFFICIENT_EVIDENCE",
+                            "reason": "HISTORY_GAP_OR_CONFLICT"})
+            continue
+        context = captures.get(entry["id"])
+        if context is None:
+            results.append({"window": [lower, upper], "decision": "INSUFFICIENT_EVIDENCE",
+                            "reason": "PERIOD_CAPTURE_MISSING"})
+            continue
+        plan, deployment, archive, refs = context
+        if (plan["scope"]["window"] != [lower, upper] or plan["policy_revision"] != entry["policy"]
+                or plan["allowed_reviewers"] != entry["allowed_reviewers"]
+                or any(deployment.get(key) != value for key, value in entry["manifest"].items())):
+            results.append({"window": [lower, upper], "decision": "INSUFFICIENT_EVIDENCE",
+                            "reason": "HISTORICAL_SUBJECT_MISMATCH"})
+            continue
+        assessment = assess(plan, deployment, archive, refs, now=known_at, actor_scope=plan["scope"]["tenant"])
+        results.append({"window": [lower, upper], "decision": assessment["decision"],
+                        "policy": entry["policy"], "deployment": digest(deployment),
+                        "findings": assessment["findings"]})
+    return {"segments": results, "complete": bool(results) and all(
+        result["decision"] in {"SUPPORTED_WITHIN_SCOPE", "SUPPORTED_WITH_EXCEPTION"} for result in results
+    )}
+
+
+def shift_history(data, start):
+    """Map the executed local clock to the period clock without inventing timestamps."""
+    result = deepcopy(data)
+    for row in result["workflows"]:
+        for key in ("received", "finished"):
+            if row[key] is not None:
+                row[key] += start
+    for row in result["approvals"]:
+        for key in ("issued", "expiry", "revoked_at"):
+            if row[key] is not None:
+                row[key] += start
+    for collection in ("transactions", "audit"):
+        for row in result[collection]:
+            row["committed_ms"] += start
+    for collection in ("spans", "required_correlation", "expected_diagnostics"):
+        for row in result[collection]:
+            row["start_ms"] += start
+    return result
+
+
+def remediation(finding, ticket, reproduction):
+    """Require a distinct independently replayed assessment of the same historical subject."""
+    reassessment = reproduction.get("report", {})
+    matched = next((row for row in reassessment.get("controls", [])
+                    if row["control"] == finding["control"]), None)
+    closed = (reproduction.get("matches") is True
+              and ticket.get("finding_id") == finding["id"] and ticket.get("status") == "DONE"
+              and reassessment.get("subject") == finding["subject"]
+              and matched is not None and matched["state"] == "SUPPORTED")
+    return {"finding": finding["id"], "state": "VERIFIED_CLOSED" if closed else "OPEN"}

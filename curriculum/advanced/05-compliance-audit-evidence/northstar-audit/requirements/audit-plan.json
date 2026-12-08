@@ -8,17 +8,28 @@
       1000
     ],
     "classification": true,
-    "external_payments": false
+    "external_payments": false,
+    "agentic_delivery": true
   },
   "policy_revision": "AUDIT-POLICY@1",
-  "required_correlation_operations": ["review.route", "underwriting.write"],
+  "allowed_underwriting_imports": [],
+  "telemetry_fields": [
+    "workflow_id", "trace_id", "span_id", "parent_id", "link_id", "operation", "service",
+    "start_ms", "duration_ms", "outcome", "deployment_digest"
+  ],
+  "required_correlation_operations": [
+    "review.route",
+    "underwriting.write"
+  ],
   "fresh_until": 1500,
   "retain_until": 2000,
   "authorities": {
     "design": "risk-owner",
     "verification": "independent-tester",
     "runtime": "runtime-observer",
-    "exception": "risk-owner"
+    "exception": "risk-owner",
+    "compensation": "independent-tester",
+    "human_review": "risk-owner"
   },
   "controls": [
     {
@@ -32,7 +43,9 @@
         "verification",
         "runtime"
       ],
-      "exception": false
+      "exception": false,
+      "severity": "critical",
+      "procedure": "AP-01"
     },
     {
       "id": "AC-02",
@@ -43,7 +56,9 @@
       "sources": [
         "runtime"
       ],
-      "exception": false
+      "exception": false,
+      "severity": "high",
+      "procedure": "AP-02"
     },
     {
       "id": "AC-03",
@@ -54,7 +69,9 @@
       "sources": [
         "runtime"
       ],
-      "exception": false
+      "exception": false,
+      "severity": "high",
+      "procedure": "AP-03"
     },
     {
       "id": "AC-04",
@@ -65,7 +82,9 @@
       "sources": [
         "runtime"
       ],
-      "exception": true
+      "exception": true,
+      "severity": "high",
+      "procedure": "AP-04"
     },
     {
       "id": "AC-05",
@@ -76,7 +95,106 @@
       "sources": [
         "design"
       ],
-      "exception": false
+      "exception": false,
+      "severity": "high",
+      "procedure": "AP-05"
+    },
+    {
+      "id": "AC-06",
+      "title": "Approved specification and change scope",
+      "owner": "Product Governance",
+      "requirement": "AI-2700",
+      "applicability": "classification",
+      "sources": [
+        "design",
+        "runtime"
+      ],
+      "exception": false,
+      "severity": "high",
+      "procedure": "AP-06"
+    },
+    {
+      "id": "AC-07",
+      "title": "Work-unit execution budgets",
+      "owner": "Agent Platform",
+      "requirement": "OBS-006",
+      "applicability": "agentic_delivery",
+      "sources": [
+        "runtime"
+      ],
+      "exception": false,
+      "severity": "high",
+      "procedure": "AP-07"
+    },
+    {
+      "id": "AC-08",
+      "title": "Tenant isolation at underwriting boundary",
+      "owner": "Security Engineering",
+      "requirement": "QI-002",
+      "applicability": "classification",
+      "sources": [
+        "verification"
+      ],
+      "exception": false,
+      "severity": "critical",
+      "procedure": "AP-08"
+    },
+    {
+      "id": "AC-09",
+      "title": "Review controls authoritative writes",
+      "owner": "Enterprise Architecture",
+      "requirement": "QI-003",
+      "applicability": "classification",
+      "sources": [
+        "verification"
+      ],
+      "exception": false,
+      "severity": "high",
+      "procedure": "AP-09"
+    },
+    {
+      "id": "AC-10",
+      "title": "Independent implementation verification",
+      "owner": "Quality Engineering",
+      "requirement": "QI-003/005",
+      "applicability": "classification",
+      "sources": [
+        "verification"
+      ],
+      "exception": false,
+      "severity": "high",
+      "procedure": "AP-10"
+    },
+    {
+      "id": "AC-11",
+      "title": "Deployment provenance and telemetry minimization",
+      "owner": "Release and Privacy Engineering",
+      "requirement": "OBS-002/005/009",
+      "applicability": "classification",
+      "sources": [
+        "runtime"
+      ],
+      "exception": false,
+      "severity": "high",
+      "procedure": "AP-11"
+    },
+    {
+      "id": "AC-12",
+      "title": "Independent exception and remediation oversight",
+      "owner": "Compliance Operations",
+      "requirement": "AUDIT-2800 case management",
+      "applicability": "classification",
+      "sources": [
+        "human_review"
+      ],
+      "exception": false,
+      "severity": "high",
+      "procedure": "AP-12"
     }
+  ],
+  "inventory_revision": "NORTHSTAR-INVENTORY@1",
+  "catalog_revision": "NORTHSTAR-CONTROLS@2",
+  "allowed_reviewers": [
+    "underwriter-a"
   ]
 }

@@ -1,0 +1,34 @@
+{
+  "period": [
+    0,
+    2000
+  ],
+  "segments": [
+    {
+      "id": "initial",
+      "start": 0,
+      "end": 1000,
+      "policy": "AUDIT-POLICY@1",
+      "manifest": {
+        "release": "release-2700",
+        "model": "classifier-approved-v1"
+      },
+      "allowed_reviewers": [
+        "underwriter-a"
+      ]
+    },
+    {
+      "id": "later",
+      "start": 1000,
+      "end": 2000,
+      "policy": "AUDIT-POLICY@2",
+      "manifest": {
+        "release": "release-2701",
+        "model": "classifier-candidate-v2"
+      },
+      "allowed_reviewers": [
+        "underwriter-b"
+      ]
+    }
+  ]
+}

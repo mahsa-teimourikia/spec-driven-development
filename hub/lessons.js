@@ -1438,7 +1438,7 @@ const COURSE29 = 'curriculum/advanced/05-compliance-audit-evidence';
 const AUDIT29 = COURSE29 + '/northstar-audit';
 const course29 = {
   id: 'c29', course: 29, level: 'advanced', part: 'V · Enterprise controls', status: 'available',
-  title: 'Compliance and Audit Evidence for Agentic SDD',
+  title: 'Compliance Engineering and Reproducible Audit Evidence for Agentic SDD',
   summary: 'Reconstruct a scoped audit from retained Northstar evidence, including approval at commit, required event populations, and exception boundaries.',
   outcomes: [
     'Map obligations and control owners to independent design, test, and operating evidence.',
@@ -1453,7 +1453,7 @@ const course29 = {
   run: 'python3 ' + AUDIT29 + '/lab.py',
   labs: [{
     title: 'Replay a Northstar audit',
-    description: 'Execute 22 training cases and verify a report using original evidence objects.',
+    description: 'Run 20 golden scenarios and 60 adversarial cases, then reconstruct a signed assessment from original evidence objects.',
     command: 'python3 ' + AUDIT29 + '/lab.py',
     links: [['Guided notebook', REPO + '/blob/main/' + AUDIT29 + '/compliance_audit.ipynb'],
             ['Staff workshop', REPO + '/blob/main/' + AUDIT29 + '/workshop/starter.json']]
