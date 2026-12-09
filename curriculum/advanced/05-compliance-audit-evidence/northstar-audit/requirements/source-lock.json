@@ -1,0 +1,18 @@
+{
+  "document-service": {
+    "commit": "ae5e6f3cfa12c1ceb9c1616a9d7b8b0d9912c7cf",
+    "artifact": "sha256:24f0def92643ac05650420ca048ce944ffd6a5c6e244219e1f5205b7c42c6e84"
+  },
+  "ai-service": {
+    "commit": "03abcff1697307b3bb5a810dee812deaee74310d",
+    "artifact": "sha256:95e38f33ae02b514789110dfceffc08bbf1a151b7dccb15a1587e626e8f6da1c"
+  },
+  "review-service": {
+    "commit": "c6fa036874f51ef208ff38dd49d76ee5a669ad22",
+    "artifact": "sha256:3922480486dc730fc0e62d927797b9a88198bf1175bb9e2362076ea3974486a9"
+  },
+  "underwriting-api": {
+    "commit": "82c67d0e22885dd05e467518691559a5fb824628",
+    "artifact": "sha256:76dcb57c1d144672eafcc6012d11583f3c923206e699f620241953380571a60d"
+  }
+}

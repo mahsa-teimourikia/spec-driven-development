@@ -101,13 +101,14 @@
     },
     {
       "id": "AC-06",
-      "title": "Approved specification and change scope",
+      "title": "Approved revision and executed implementation obligations",
       "owner": "Product Governance",
       "requirement": "AI-2700",
       "applicability": "classification",
       "sources": [
         "design",
-        "runtime"
+        "runtime",
+        "verification"
       ],
       "exception": false,
       "severity": "high",

@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from audit_app import assess, digest
+from audit_app import assess, authenticate, digest
 
 
 def effective_record(records, at, known_at):
@@ -65,13 +65,25 @@ def shift_history(data, start):
     return result
 
 
-def remediation(finding, ticket, reproduction):
-    """Require a distinct independently replayed assessment of the same historical subject."""
+def remediation(finding, ticket, reproduction, *, action=None, verification=None):
+    """Preserve the original finding and require separately authorized closure evidence."""
     reassessment = reproduction.get("report", {})
     matched = next((row for row in reassessment.get("controls", [])
                     if row["control"] == finding["control"]), None)
-    closed = (reproduction.get("matches") is True
-              and ticket.get("finding_id") == finding["id"] and ticket.get("status") == "DONE"
-              and reassessment.get("subject") == finding["subject"]
-              and matched is not None and matched["state"] == "SUPPORTED")
+    approved = action["payload"] if authenticate(action, "risk-owner") else {}
+    verified = verification["payload"] if authenticate(verification, "independent-tester") else {}
+    expected_action = {"finding": finding["id"], "original_subject": finding["subject"],
+                       "procedure": finding["procedure"], "change": ticket.get("change"),
+                       "deployment": reassessment.get("deployment")}
+    expected_verification = {"action": digest(approved), "report": digest(reassessment),
+                             "window": reassessment.get("scope", {}).get("window"),
+                             "procedure": finding["procedure"]}
+    closed = (
+        reproduction.get("matches") is True and reassessment.get("source_execution_verified") is True
+        and ticket.get("finding_id") == finding["id"] and ticket.get("status") == "DONE"
+        and bool(ticket.get("change")) and bool(expected_action["deployment"])
+        and approved == expected_action and verified == expected_verification
+        and reassessment.get("subject") == finding["subject"]
+        and matched is not None and matched["state"] == "SUPPORTED"
+    )
     return {"finding": finding["id"], "state": "VERIFIED_CLOSED" if closed else "OPEN"}

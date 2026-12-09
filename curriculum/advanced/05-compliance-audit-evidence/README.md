@@ -40,12 +40,20 @@ flowchart LR
     V --> R[Control results and review disposition]
 ```
 
-The [audit plan](northstar-audit/requirements/audit-plan.json) fixes the tenant, deployment environment, half-open observation window, controls, and admissible producers. The production equivalent would establish those from protected policy and identity services. A copied packet is an input to the assessor. It cannot select the plan, alter the active deployment or treat missing data as out of scope.
+The [audit plan](northstar-audit/requirements/audit-plan.json) fixes the tenant, deployment environment, half-open observation window, controls, and admissible producers. An [approval record](northstar-audit/requirements/profile-approval.json) outside the exported bundle binds the catalog, history, tests, and source lock. The verifier checks the selected profile against those inputs. In production, authenticate the registry and independent runtime sources using separate identities.
 
 1. Run the four Course 28 services. Collect the committed ledger, approvals, audit, traces and labels from independent fixture boundaries. An AST scan of the exact Git object checks the small underwriting module's import boundary alongside the denied-write and safe-hold experiments. The scan covers static imports in the training module.
 2. Record the evidence at its content digest. Each evidence envelope also binds its type, producer and exact subject. A valid producer identity does not exempt the record from population and correctness checks.
 3. Resolve each reference and check access, retention, bytes, signature, issuer, subject and freshness. Then recompute the result from the retrieved records.
 4. Build a signed export manifest that binds the packet and archive hashes to the plan, deployment, evaluator and assessment time. Reproduce the packet from a fresh workspace with the expected trust material supplied outside it.
+
+| Replay check | Evidence established |
+| --- | --- |
+| Bundle integrity | Signature, approved subject and file digests match |
+| Assessment reproduced | Retrieved evidence recalculates the same scoped control matrix |
+| Source execution verified | Registered deterministic tests rerun against the locked Git objects and reproduce their archived results |
+
+The last check covers the fixture test executions. Historical operating records remain observations acquired in their original window. The AC-06 specification control requires an approved revision, runtime binding, and executed [implementation obligations](northstar-audit/requirements/verification-obligations.json). Its conclusion is limited to the named obligations.
 
 ### Applicability and time
 
@@ -65,7 +73,7 @@ A protected evaluation slice can still look healthy after a missing observation.
 
 Freshness answers whether evidence is usable for the assessment. Retention answers whether the record must still be available. A retention hold can preserve a record past its normal retention deadline. It does not renew the assessment window. Archive access remains scoped under a hold. In production, include replicas, restore access, key lifetime, and independently logged disposal decisions.
 
-A valid scoped exception can change the disposition of optional diagnostics after the evaluator retrieves and checks the independently produced compensating evidence. An expired, revoked, or incorrectly scoped exception leaves the finding visible. Remediation remains open until reassessment supports the same control and historical subject. A ticket status is work tracking. Closure is an assessment decision.
+A valid scoped exception can change the disposition of optional diagnostics after the evaluator retrieves and checks the independently produced compensating evidence. An expired, revoked, or incorrectly scoped exception leaves the finding visible. The evidence-recovery closure exercise retains the original finding and binds an authorized corrective action and independent verification to the procedure, deployed revision, and reassessment window.
 
 ## Technology and production trade-offs
 

@@ -6,32 +6,51 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from audit_app import Archive, authenticate, canonical, digest, replay, seal
+from execution import fresh_execution, independent_execution
+from privacy import valid_evidence
+from trust import approved_scope
 
 DIGEST = re.compile(r"[0-9a-f]{64}")
-FORBIDDEN = {"raw_document", "document_text", "prompt_body", "authorization_token",
-             "raw_payload", "customer_name", "completion_text", "password"}
 
 
 def exportable(value):
-    if isinstance(value, dict):
-        return not (FORBIDDEN & {key.lower() for key in value}) and all(map(exportable, value.values()))
-    if isinstance(value, list):
-        return all(map(exportable, value))
-    return not isinstance(value, str) or (len(value) <= 512 and "\n" not in value)
+    """The generic reference surface permits digest-only objects."""
+    return isinstance(value, dict) and bool(value) and all(
+        kind in {"design", "verification", "runtime", "exception", "compensation", "human_review"}
+        and isinstance(key, str) and DIGEST.fullmatch(key) for kind, key in value.items()
+    )
 
 
 def evaluator_identity(root):
     return digest({name: (root / name).read_text(encoding="utf-8")
-                   for name in ("audit_app.py", "bundle.py", "historical.py")})
+                   for name in ("audit_app.py", "bundle.py", "historical.py", "execution.py",
+                                "privacy.py", "trust.py")})
 
 
 def write_bundle(directory, plan, deployment, archive, packet, *, evaluator, as_of=1200):
-    import json
-
-    selected = {key: archive.objects[key] for key in set(packet["references"].values())
-                if key in archive.objects}
-    if (not exportable(packet)
-            or not all(exportable(json.loads(raw)) for raw in selected.values())):
+    if not approved_scope(plan):
+        raise ValueError("UNAPPROVED_PROFILE")
+    refs = packet["references"]
+    trusted_run = independent_execution(deployment.get("release"), deployment.get("model"))
+    if not exportable(refs) or trusted_run is None or trusted_run[0] != deployment:
+        raise ValueError("EXPORT_REJECTED")
+    selected = {}
+    for kind, key in refs.items():
+        record, issue = archive.resolve(key, scope=plan["scope"]["tenant"], actor_scope=plan["scope"]["tenant"],
+                                        now=as_of, retain_until=plan["retain_until"])
+        if (issue or not authenticate(record, plan["authorities"][kind])
+                or set(record) != {"producer", "payload", "signature"}
+                or not isinstance(record["payload"], dict)
+                or set(record["payload"]) != {"kind", "subject", "data"}
+                or record["payload"]["kind"] != kind
+                or not valid_evidence(kind, record["payload"]["data"], deployment, trusted_run[1])):
+            raise ValueError("EXPORT_REJECTED")
+        selected[key] = archive.objects[key]
+    # Export only an assessor-generated report. Free-text supplied in the
+    # packet is never copied to the output.
+    reconstructed = replay(plan, deployment, archive, packet, now=as_of, actor_scope=plan["scope"]["tenant"])
+    if (not reconstructed["matches"] or set(packet) != {"references", "report", "report_digest"}
+            or set(refs) - reconstructed["report"]["resolved_references"].keys()):
         raise ValueError("EXPORT_REJECTED")
     manifest = {"files": {"packet.json": digest(packet), "archive.json": digest(selected)},
                 "plan": digest(plan), "deployment": digest(deployment),
@@ -49,10 +68,14 @@ def verify_bundle(directory, plan, deployment, *, evaluator, as_of=1200, actor_s
         return json.loads((directory / name).read_bytes())
 
     def failure(reason):
-        return {"matches": False, "reason": reason}
+        return {"matches": False, "reason": reason,
+                "checks": {"bundle_integrity_verified": False, "assessment_reproduced": False,
+                           "source_execution_verified": False}}
 
     if actor_scope != plan["scope"]["tenant"]:
         return failure("ACCESS_DENIED")
+    if not approved_scope(plan):
+        return failure("ASSESSMENT_SCOPE_MISMATCH")
     try:
         envelope = read("manifest.json")
         if not authenticate(envelope, "audit-exporter"):
@@ -67,8 +90,20 @@ def verify_bundle(directory, plan, deployment, *, evaluator, as_of=1200, actor_s
             return failure("BUNDLE_FILE_DIGEST_MISMATCH")
         if not all(DIGEST.fullmatch(key) for key in packet["references"].values()):
             return failure("INVALID_REFERENCE")
-        result = replay(plan, deployment, Archive(objects, {}), packet, now=as_of, actor_scope=actor_scope)
-        return {**result, "reason": "REPRODUCED" if result["matches"] else "RECONSTRUCTION_MISMATCH"}
+        archive = Archive(objects, {})
+        result = replay(plan, deployment, archive, packet, now=as_of, actor_scope=actor_scope)
+        rerun_matches = False
+        if result["matches"] and result["report"].get("source_execution_verified"):
+            executed = fresh_execution(deployment["release"], deployment["model"])
+            record, issue = archive.resolve(packet["references"]["verification"],
+                                            scope=plan["scope"]["tenant"], actor_scope=actor_scope,
+                                            now=as_of, retain_until=plan["retain_until"])
+            rerun_matches = (not issue and executed is not None and executed[0] == deployment
+                             and executed[1] == record["payload"]["data"])
+        checks = {"bundle_integrity_verified": True, "assessment_reproduced": result["matches"],
+                  "source_execution_verified": bool(rerun_matches)}
+        return {**result, "checks": checks,
+                "reason": "REPRODUCED" if result["matches"] else "RECONSTRUCTION_MISMATCH"}
     except (OSError, KeyError, TypeError, ValueError, AttributeError):
         return failure("BUNDLE_UNAVAILABLE_OR_INVALID")
 

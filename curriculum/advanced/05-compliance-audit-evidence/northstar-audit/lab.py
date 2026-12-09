@@ -1,7 +1,6 @@
 """Execute upstream observations, acquire protected evidence, then reconstruct an audit."""
 
 import argparse
-import ast
 from copy import deepcopy
 from dataclasses import replace
 import json
@@ -17,7 +16,9 @@ ROOT = Path(__file__).resolve().parent
 COURSE28 = ROOT.parents[1] / "04-observability-agentic-sdd/northstar-observability"
 sys.path.insert(0, str(COURSE28))
 
-from observability_app.deployment import build_deployment, git, read_json
+from observability_app.deployment import build_deployment, read_json
+from execution import resolve_approved_sources, run_registered_tests
+from trust import approved_inputs, approved_plan
 from observability_app.runtime import execute
 from observability_app.scenarios import observe_agent
 
@@ -76,55 +77,24 @@ def collect(plan, deployment, workspace, *, fault=None):
 
 
 def acquire(fault=None, *, segment=None):
-    plan = read_json(ROOT / "requirements/audit-plan.json")
-    if segment:
-        plan["scope"]["window"] = [segment["start"], segment["end"]]
-        plan["policy_revision"] = segment["policy"]
-        plan["allowed_reviewers"] = segment["allowed_reviewers"]
-        plan["fresh_until"] = 2600
-        plan["retain_until"] = 3000
+    plan = approved_plan(segment["id"] if segment else None)
     with TemporaryDirectory(prefix="northstar-audit-") as location:
         directory = Path(location)
         deployment = build_deployment(COURSE28, directory)
         if segment:
             deployment = replace(deployment, manifest={**deployment.manifest, **segment["manifest"]})
+        resolve_approved_sources(deployment)
         data = collect(plan, deployment, location, fault=fault)
         if segment:
             data = shift_history(data, segment["start"])
         manifest = data["manifest"]
-        source = git(deployment.repositories["underwriting-api"], "show",
-                     manifest["components"]["underwriting-api"]["commit"] + ":service.py")
-        tree = ast.parse(source)
-        imports = sorted({node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
-                         | {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
-                            for alias in node.names})
-        architecture = {"imports": imports, "commit": manifest["components"]["underwriting-api"]["commit"]}
-        verification = {}
-        for name, option in (("authorized", {}), ("unknown_approval", {"approval": "fabricated"}),
-                             ("expired", {"approval": "expired"}), ("safe_hold", {"outage": True}),
-                             ("direct_write", {"approval": "caller"})):
-            with TemporaryDirectory(dir=location) as case:
-                run = execute(COURSE28, deployment, Path(case), options=option)
-                verification[name] = run.ledger.read("SELECT result FROM workflows WHERE id=?", ("wf-01",))[0]["result"]
-                if name == "authorized":
-                    _, services = deployment.resolve()
-                    cross_tenant = services["underwriting-api"].apply(
-                        run.ledger, review=services["review-service"].verify, session="fixture-worker",
-                        workflow="wf-01", approval_id="approval:wf-01", proposal_digest="foreign",
-                        tenant="tenant-b", now=100, deployment="fixture",
-                    )
+        verification = run_registered_tests(deployment, manifest, location)
     archive = Archive.empty()
     scope = subject_for(plan, manifest)
-    approval_tests = {key: verification[key] for key in ("authorized", "unknown_approval", "expired")}
     refs = {
         "design": capture(archive, "design", scope, read_json(ROOT / "requirements/design-review.json"),
                           "risk-owner"),
-        "verification": capture(archive, "verification", scope, {
-            "AC-01": approval_tests, "AC-08": {"cross_tenant": cross_tenant},
-            "AC-09": {**{key: verification[key] for key in ("direct_write", "safe_hold")},
-                      "architecture": architecture},
-            "AC-10": approval_tests,
-        }, "independent-tester"),
+        "verification": capture(archive, "verification", scope, verification, "independent-tester"),
         "runtime": capture(archive, "runtime", scope, data, "candidate" if fault == "wrong-producer" else "runtime-observer"),
         "human_review": capture(archive, "human_review", scope,
                                 read_json(ROOT / "requirements/human-review.json"), "risk-owner"),
@@ -153,7 +123,7 @@ def acquire(fault=None, *, segment=None):
 
 
 def historical_case(*, missing_later=False, later_fault="missing-audit", known_at=2200):
-    history = read_json(ROOT / "requirements/deployment-history.json")
+    history = approved_inputs()["deployment-history.json"]
     first, second = history["segments"]
     captures = {"initial": acquire("revoked-after", segment=first)}
     if not missing_later:
@@ -200,10 +170,10 @@ def export_packet(directory):
 
 
 def replay_packet(directory):
-    plan = read_json(ROOT / "requirements/audit-plan.json")
+    plan = approved_plan()
     with TemporaryDirectory(prefix="northstar-audit-replay-") as location:
         deployment = build_deployment(COURSE28, Path(location))
-        manifest, _ = deployment.resolve()
+        manifest = resolve_approved_sources(deployment)
     return verify_bundle(directory, plan, manifest, evaluator=evaluator_identity(ROOT))
 
 
@@ -224,6 +194,8 @@ if __name__ == "__main__":
         report = (export_packet(arguments.export_dir) if arguments.export_dir else
                   replay_packet(arguments.replay_dir) if arguments.replay_dir else reference())
     print(json.dumps(report, indent=2))
-    if (not report.get("matches", True) or report.get("passed") != report.get("total")
+    if (not report.get("matches", True)
+            or (arguments.replay_dir and not report["checks"]["source_execution_verified"])
+            or report.get("passed") != report.get("total")
             or any(suite["passed"] != suite["total"] for suite in report.get("suites", {}).values())):
         raise SystemExit(1)

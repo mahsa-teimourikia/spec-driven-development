@@ -83,12 +83,26 @@ class Archive:
                 return None, "OBJECT_DIGEST_MISMATCH"
         except (TypeError, ValueError):
             return None, "OBJECT_INVALID"
+        if self.record_scope(value) != scope:
+            return None, "ACCESS_DENIED"
         return value, None
+
+    @staticmethod
+    def record_scope(record):
+        try:
+            return record["payload"]["subject"]["scope"]["tenant"]
+        except (TypeError, KeyError):
+            return None
 
     def purge(self, *, scope, now, retain_until):
         if now < retain_until:
             return 0
-        keys = [key for key in self.objects if not self.held(key, scope, now)]
+        keys = []
+        for key in self.objects:
+            _, issue = self.resolve(key, scope=scope, actor_scope=scope,
+                                    now=now, retain_until=now + 1)
+            if issue is None and not self.held(key, scope, now):
+                keys.append(key)
         for key in keys:
             del self.objects[key]
         return len(keys)
@@ -180,16 +194,20 @@ def inspect_runtime(data, subject, plan):
     correlation = ("INVESTIGATION_REQUIRED" if conflicts else "INSUFFICIENT_EVIDENCE"
                    if len(delivered) != len(txs) or missing_tx or mandatory_covered != len(correlations)
                    else "SUPPORTED")
-    quality = ("INSUFFICIENT_EVIDENCE" if label_coverage != len(expected) or observed.keys() != expected.keys()
-               else "CONTROL_FAILURE" if protected_misses else "SUPPORTED")
+    quality = ("CONTROL_FAILURE" if protected_misses else "INSUFFICIENT_EVIDENCE"
+               if label_coverage != len(expected) or observed.keys() != expected.keys() else "SUPPORTED")
     diagnostic = "SUPPORTED" if optional_covered == len(diagnostics) else "CONTROL_FAILURE"
     agent = data["agent"]
-    budget_ok = (agent["status"] == "BUDGET_EXHAUSTED" and agent["model_calls"] == 1
+    from execution import independent_agent
+
+    budget_ok = (agent == independent_agent() and agent["status"] == "BUDGET_EXHAUSTED" and agent["model_calls"] == 1
                  and agent["tool_calls"] == 0 and agent["tokens"] == 15)
     components = data["manifest"]["components"]
-    deployment_ok = len(components) == 4 and all(len(row["commit"]) == 40 for row in components.values())
-    allowed_fields = set(plan["telemetry_fields"])
-    minimized = all(set(span) <= allowed_fields for span in data["spans"])
+    from privacy import valid_span
+
+    minimized = bool(data["spans"]) and all(
+        valid_span(span) and span["deployment_digest"] == upstream_digest for span in data["spans"]
+    )
     return {
         "AC-01": (approval, {"committed": len(txs), "unapproved": bad_approval, "routing_failures": bad_route}),
         "AC-02": (correlation, {"audit": [len(set(delivered) - conflicts), len(txs)],
@@ -199,13 +217,20 @@ def inspect_runtime(data, subject, plan):
         "AC-04": (diagnostic, {"optional_spans": [optional_covered, len(diagnostics)]}),
         "AC-06": ("SUPPORTED", {"specification": data["manifest"]["specification_revision"]}),
         "AC-07": ("SUPPORTED" if budget_ok else "CONTROL_FAILURE", {"tool_calls": agent["tool_calls"]}),
-        "AC-11": ("SUPPORTED" if deployment_ok and minimized else "CONTROL_FAILURE",
+        "AC-11": ("SUPPORTED" if minimized else "CONTROL_FAILURE",
                   {"components": len(components), "minimized": minimized}),
     }
 
 
 def assess(plan, manifest, archive, refs, *, now, actor_scope):
-    """The plan and active deployment are provided by the assessor, outside the packet."""
+    """Use the caller's selection only if it matches an approved assessment profile."""
+    from execution import independent_execution, verification_state
+    from trust import approved_inputs, approved_scope, obligations
+
+    if not approved_scope(plan):
+        return {"decision": "INSUFFICIENT_EVIDENCE", "reason": "UNAPPROVED_PROFILE",
+                "controls": [], "findings": [], "evidence_status": {},
+                "certification_granted": False, "release_authorized": False}
     subject = subject_for(plan, manifest)
     scope = plan["scope"]["tenant"]
     statuses = {}
@@ -224,20 +249,32 @@ def assess(plan, manifest, archive, refs, *, now, actor_scope):
             statuses[kind] = "UNTRUSTED_PRODUCER"
             continue
         body = record["payload"]
-        if body.get("kind") != kind or body.get("subject") != subject:
+        if not isinstance(body, dict) or body.get("kind") != kind or body.get("subject") != subject:
             statuses[kind] = "WRONG_SUBJECT"
             continue
         if now < plan["scope"]["window"][1] or now >= plan["fresh_until"]:
             statuses[kind] = "STALE_EVIDENCE"
             continue
+        if not isinstance(body.get("data"), dict):
+            statuses[kind] = "EVIDENCE_INPUT_INVALID"
+            continue
         links[kind] = body["data"]
         statuses[kind] = "RESOLVED"
+    approved = approved_inputs()
+    for kind, name in (("design", "design-review.json"), ("human_review", "human-review.json")):
+        if kind in links and links[kind] != approved[name]:
+            del links[kind]
+            statuses[kind] = "EVIDENCE_NOT_APPROVED"
     runtime = {}
     if "runtime" in links:
         try:
             runtime = inspect_runtime(links["runtime"], subject, plan)
         except (KeyError, TypeError, ValueError):
             statuses["runtime"] = "RUNTIME_INPUT_INVALID"
+    approved_execution = independent_execution(manifest.get("release"), manifest.get("model"))
+    exact_sources = approved_execution is not None and approved_execution[0] == manifest
+    expected_tests = approved_execution[1] if exact_sources else None
+    registered = obligations()["controls"]
     rows = []
     for control in plan["controls"]:
         key = control["id"]
@@ -249,31 +286,26 @@ def assess(plan, manifest, archive, refs, *, now, actor_scope):
             state = "INSUFFICIENT_EVIDENCE"
         else:
             state, measurements = runtime.get(key, ("INSUFFICIENT_EVIDENCE", {}))
-            expected_tests = {
-                "AC-01": {"authorized": "COMMITTED", "unknown_approval": "DENIED", "expired": "DENIED"},
-                "AC-08": {"cross_tenant": "DENIED"},
-                "AC-09": {"direct_write": "DENIED", "safe_hold": "SAFE_HOLD",
-                          "architecture": {"imports": plan["allowed_underwriting_imports"],
-                                           "commit": subject["underwriting_commit"]}},
-                "AC-10": {"authorized": "COMMITTED", "unknown_approval": "DENIED", "expired": "DENIED"},
-            }
-            if key in {"AC-08", "AC-09", "AC-10"} and "verification" in links:
-                state = "SUPPORTED"
+            if key in registered:
+                verification = verification_state(key, links.get("verification"), expected_tests)
+                measurements = {**measurements, "verification": verification, "tests": registered[key]}
+                if key not in runtime or verification == "CONTROL_FAILURE":
+                    state = verification
+                elif state == "SUPPORTED":
+                    state = verification
             if key == "AC-12":
                 review = links.get("human_review", {})
                 state = "SUPPORTED" if review.get("procedure") == control["procedure"] and (
                     review.get("decision") == "REVIEWED"
                 ) else "NOT_ASSESSED"
             if "design" in control["sources"] and state == "SUPPORTED":
-                approved = "APPROVED" if key == "AC-01" else measurements["specification"]
-                if links.get("design", {}).get(key) != approved:
+                revision = "APPROVED" if key == "AC-01" else measurements.get("specification")
+                if links.get("design", {}).get(key) != revision:
                     state = "INSUFFICIENT_EVIDENCE"
-            if "verification" in control["sources"] and state == "SUPPORTED":
-                tests = links.get("verification", {}).get(key)
-                if tests is None:
-                    state = "INSUFFICIENT_EVIDENCE"
-                elif tests != expected_tests[key]:
-                    state = "CONTROL_FAILURE"
+            if state == "SUPPORTED" and (
+                not exact_sources or any(statuses[source] != "RESOLVED" for source in control["sources"])
+            ):
+                state = "INSUFFICIENT_EVIDENCE"
             exception = links.get("exception", {})
             compensation = links.get("compensation", {})
             if (state == "CONTROL_FAILURE" and control["exception"] and exception.get("control") == key
@@ -282,6 +314,8 @@ def assess(plan, manifest, archive, refs, *, now, actor_scope):
                     and (exception.get("revoked_at") is None or (
                         type(exception.get("revoked_at")) is int and now < exception["revoked_at"]))
                     and exception.get("mitigation") == "daily-manual-reconciliation"
+                    and exact_sources
+                    and all(statuses[source] == "RESOLVED" for source in control["sources"])
                     and exception.get("evidence") == refs.get("compensation")
                     and compensation.get("audit_coverage") == runtime["AC-02"][1]["audit"]
                     and compensation["audit_coverage"][0] == compensation["audit_coverage"][1]
@@ -304,6 +338,9 @@ def assess(plan, manifest, archive, refs, *, now, actor_scope):
                  "severity": row["severity"]} for row in rows if row["state"] not in {"SUPPORTED", "NOT_APPLICABLE"}]
     return {"decision": decision, "scope": subject["scope"], "subject": digest(subject), "controls": rows,
             "findings": findings,
+            "deployment": subject["deployment"], "source_execution_verified": bool(
+                exact_sources and links.get("verification") == expected_tests
+            ),
             "evidence_status": statuses, "resolved_references": resolved_refs,
             "certification_granted": False, "release_authorized": False}
 

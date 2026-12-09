@@ -22,8 +22,8 @@
     "expected": "INSUFFICIENT_EVIDENCE",
     "field": "classification",
     "value": null,
-    "reason_path": "controls.0.applicability",
-    "reason": "UNDETERMINED"
+    "reason_path": "reason",
+    "reason": "UNAPPROVED_PROFILE"
   },
   {
     "id": "verification-absent",

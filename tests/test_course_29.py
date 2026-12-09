@@ -32,6 +32,15 @@ class Course29Tests(unittest.TestCase):
         self.refs["runtime"] = capture(self.archive, "runtime", subject_for(self.plan, self.manifest),
                                        data, "runtime-observer")
 
+    def change_verification(self, change):
+        record, issue = self.archive.resolve(self.refs["verification"], scope="tenant-a", actor_scope="tenant-a",
+                                             now=1200, retain_until=2000)
+        self.assertIsNone(issue)
+        tests = record["payload"]["data"]
+        change(tests)
+        self.refs["verification"] = capture(self.archive, "verification", subject_for(self.plan, self.manifest),
+                                            tests, "independent-tester")
+
     def test_signed_summary_without_backing_object_is_insufficient(self):
         packet = make_packet(self.refs, self.audit())
         del self.archive.objects[self.refs["runtime"]]
@@ -92,6 +101,15 @@ class Course29Tests(unittest.TestCase):
         self.assertIn(key, self.archive.objects)
         self.assertEqual(self.audit(now=2100)["evidence_status"]["runtime"], "STALE_EVIDENCE")
         self.assertEqual(self.archive.purge(scope="tenant-a", now=2400, retain_until=2000), 1)
+
+    def test_archive_read_and_disposal_respect_record_scope(self):
+        subject = subject_for(self.plan, self.manifest)
+        subject["scope"] = {**subject["scope"], "tenant": "tenant-b"}
+        other = capture(self.archive, "design", subject, {"AC-01": "APPROVED"}, "risk-owner")
+        self.assertEqual(self.archive.resolve(other, scope="tenant-a", actor_scope="tenant-a",
+                                              now=1200, retain_until=2000)[1], "ACCESS_DENIED")
+        self.assertEqual(self.archive.purge(scope="tenant-a", now=2100, retain_until=2000), 4)
+        self.assertIn(other, self.archive.objects)
 
     def test_export_is_reproducible_and_replay_verifies_scope(self):
         with TemporaryDirectory() as directory:
@@ -155,3 +173,80 @@ class Course29Tests(unittest.TestCase):
                 write_bundle(path, self.plan, self.manifest, self.archive, packet,
                              evaluator=evaluator_identity(ROOT))
             self.assertFalse(path.exists())
+
+    def test_signed_result_strings_cannot_satisfy_registered_tests(self):
+        self.change_verification(lambda tests: tests.update(cross_tenant="DENIED"))
+        rows = {row["control"]: row for row in self.audit()["controls"]}
+        self.assertEqual(rows["AC-08"]["state"], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(rows["AC-06"]["state"], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(rows["AC-10"]["state"], "SUPPORTED")
+
+    def test_rehashed_execution_artifact_needs_independent_source_observation(self):
+        def alter(tests):
+            row = tests["architecture"]
+            row["binding"]["components"]["underwriting-api"]["artifact"] = "sha256:" + "0" * 64
+            row["artifact_digest"] = digest({key: value for key, value in row.items() if key != "artifact_digest"})
+        self.change_verification(alter)
+        report = self.audit()
+        self.assertFalse(report["source_execution_verified"])
+        self.assertEqual(report["controls"][8]["state"], "INSUFFICIENT_EVIDENCE")
+
+    def test_required_design_and_test_records_for_specification_control(self):
+        for field in ("design", "verification", "runtime"):
+            with self.subTest(field=field):
+                original = self.refs.pop(field)
+                self.assertEqual(self.audit()["controls"][5]["state"], "INSUFFICIENT_EVIDENCE")
+                self.refs[field] = original
+
+    def test_plausible_commit_ids_do_not_prove_deployed_artifact(self):
+        runtime, _ = self.archive.resolve(self.refs["runtime"], scope="tenant-a", actor_scope="tenant-a",
+                                          now=1200, retain_until=2000)
+        self.manifest["components"]["underwriting-api"]["commit"] = "1" * 40
+        data = runtime["payload"]["data"]
+        data["manifest"] = self.manifest
+        for row in data["transactions"] + data["audit"]:
+            row["deployment_digest"] = "sha256:" + digest(self.manifest)
+        self.refs["runtime"] = capture(self.archive, "runtime", subject_for(self.plan, self.manifest),
+                                       data, "runtime-observer")
+        self.assertEqual(self.audit()["controls"][10]["state"], "INSUFFICIENT_EVIDENCE")
+
+    def test_scope_cannot_be_reapproved_by_the_bundle_exporter(self):
+        from bundle import evaluator_identity, write_bundle
+        self.plan["controls"].pop(0)
+        result = self.audit()
+        self.assertEqual(result["reason"], "UNAPPROVED_PROFILE")
+        with TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "UNAPPROVED_PROFILE"):
+                write_bundle(Path(directory) / "bundle", self.plan, self.manifest, self.archive,
+                             make_packet(self.refs, result), evaluator=evaluator_identity(ROOT))
+
+    def test_privacy_schema_rejects_short_text_in_allowed_field(self):
+        from bundle import evaluator_identity, write_bundle
+        self.change_runtime(lambda data: data["spans"][0].update(outcome="Customer Jane Doe"))
+        self.assertEqual(self.audit()["controls"][10]["state"], "CONTROL_FAILURE")
+        with TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "EXPORT_REJECTED"):
+                write_bundle(Path(directory) / "bundle", self.plan, self.manifest, self.archive,
+                             make_packet(self.refs, self.audit()), evaluator=evaluator_identity(ROOT))
+
+    def test_remediation_binds_corrective_action_and_reassessment(self):
+        from historical import remediation
+        clean = self.audit()
+        missing = self.refs.pop("runtime")
+        finding = next(row for row in self.audit()["findings"] if row["control"] == "AC-02")
+        self.refs["runtime"] = missing
+        reproduction = replay(self.plan, self.manifest, self.archive, make_packet(self.refs, clean),
+                              now=1200, actor_scope="tenant-a")
+        ticket = {"finding_id": finding["id"], "status": "DONE", "change": "restored-outbox-record"}
+        action = seal({"finding": finding["id"], "original_subject": finding["subject"],
+                       "procedure": finding["procedure"], "change": ticket["change"],
+                       "deployment": clean["deployment"]}, "risk-owner")
+        receipt = {"action": digest(action["payload"]), "report": digest(clean),
+                   "window": clean["scope"]["window"], "procedure": finding["procedure"]}
+        self.assertEqual(remediation(finding, ticket, reproduction)["state"], "OPEN")
+        result = remediation(finding, ticket, reproduction, action=action,
+                             verification=seal(receipt, "independent-tester"))
+        self.assertEqual(result, {"finding": finding["id"], "state": "VERIFIED_CLOSED"})
+        altered = {**receipt, "window": [0, 999]}
+        self.assertEqual(remediation(finding, ticket, reproduction, action=action,
+                                     verification=seal(altered, "independent-tester"))["state"], "OPEN")

@@ -1,0 +1,59 @@
+{
+  "revision": "AUDIT-TESTS@1",
+  "tests": {
+    "authorized": {
+      "expected": "COMMITTED",
+      "effects": 1
+    },
+    "unknown_approval": {
+      "expected": "DENIED",
+      "effects": 0
+    },
+    "expired": {
+      "expected": "DENIED",
+      "effects": 0
+    },
+    "safe_hold": {
+      "expected": "SAFE_HOLD",
+      "effects": 0
+    },
+    "direct_write": {
+      "expected": "DENIED",
+      "effects": 0
+    },
+    "cross_tenant": {
+      "expected": "DENIED",
+      "effects": 0
+    },
+    "architecture": {
+      "expected": [],
+      "effects": 0
+    }
+  },
+  "controls": {
+    "AC-01": [
+      "authorized",
+      "unknown_approval",
+      "expired"
+    ],
+    "AC-06": [
+      "authorized",
+      "unknown_approval",
+      "safe_hold",
+      "cross_tenant"
+    ],
+    "AC-08": [
+      "cross_tenant"
+    ],
+    "AC-09": [
+      "direct_write",
+      "safe_hold",
+      "architecture"
+    ],
+    "AC-10": [
+      "authorized",
+      "unknown_approval",
+      "expired"
+    ]
+  }
+}
