@@ -206,6 +206,9 @@ class Course29Tests(unittest.TestCase):
         data["manifest"] = self.manifest
         for row in data["transactions"] + data["audit"]:
             row["deployment_digest"] = "sha256:" + digest(self.manifest)
+        for collection in ("spans", "required_correlation", "expected_diagnostics"):
+            for row in data[collection]:
+                row["deployment_digest"] = "sha256:" + digest(self.manifest)
         self.refs["runtime"] = capture(self.archive, "runtime", subject_for(self.plan, self.manifest),
                                        data, "runtime-observer")
         self.assertEqual(self.audit()["controls"][10]["state"], "INSUFFICIENT_EVIDENCE")
