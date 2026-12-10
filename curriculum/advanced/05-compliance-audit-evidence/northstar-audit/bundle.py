@@ -3,12 +3,13 @@
 import re
 import shutil
 from pathlib import Path
+from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 
 from audit_app import Archive, authenticate, canonical, digest, replay, seal
 from execution import fresh_execution, independent_execution
 from privacy import valid_evidence
-from trust import approved_scope
+from trust import approved_deployment, approved_scope
 
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
@@ -31,8 +32,10 @@ def write_bundle(directory, plan, deployment, archive, packet, *, evaluator, as_
     if not approved_scope(plan):
         raise ValueError("UNAPPROVED_PROFILE")
     refs = packet["references"]
+    if not exportable(refs) or not approved_deployment(plan, deployment):
+        raise ValueError("EXPORT_REJECTED")
     trusted_run = independent_execution(deployment.get("release"), deployment.get("model"))
-    if not exportable(refs) or trusted_run is None or trusted_run[0] != deployment:
+    if trusted_run is None or trusted_run[0] != deployment:
         raise ValueError("EXPORT_REJECTED")
     selected = {}
     for kind, key in refs.items():
@@ -94,16 +97,21 @@ def verify_bundle(directory, plan, deployment, *, evaluator, as_of=1200, actor_s
         result = replay(plan, deployment, archive, packet, now=as_of, actor_scope=actor_scope)
         rerun_matches = False
         if result["matches"] and result["report"].get("source_execution_verified"):
-            executed = fresh_execution(deployment["release"], deployment["model"])
+            try:
+                executed = fresh_execution(deployment["release"], deployment["model"])
+            except (OSError, CalledProcessError, ValueError):
+                executed = None
             record, issue = archive.resolve(packet["references"]["verification"],
                                             scope=plan["scope"]["tenant"], actor_scope=actor_scope,
                                             now=as_of, retain_until=plan["retain_until"])
             rerun_matches = (not issue and executed is not None and executed[0] == deployment
-                             and executed[1] == record["payload"]["data"])
+                             and digest(executed[1]) == digest(record["payload"]["data"]))
         checks = {"bundle_integrity_verified": True, "assessment_reproduced": result["matches"],
                   "source_execution_verified": bool(rerun_matches)}
-        return {**result, "checks": checks,
-                "reason": "REPRODUCED" if result["matches"] else "RECONSTRUCTION_MISMATCH"}
+        fully_reproduced = all(checks.values())
+        reason = ("RECONSTRUCTION_MISMATCH" if not checks["assessment_reproduced"] else
+                  "FULLY_REPRODUCED" if fully_reproduced else "SOURCE_EXECUTION_UNVERIFIED")
+        return {**result, "matches": fully_reproduced, "checks": checks, "reason": reason}
     except (OSError, KeyError, TypeError, ValueError, AttributeError):
         return failure("BUNDLE_UNAVAILABLE_OR_INVALID")
 

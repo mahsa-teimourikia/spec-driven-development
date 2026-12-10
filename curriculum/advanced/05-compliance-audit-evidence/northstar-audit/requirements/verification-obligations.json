@@ -1,5 +1,5 @@
 {
-  "revision": "AUDIT-TESTS@1",
+  "revision": "AUDIT-TESTS@2",
   "tests": {
     "authorized": {
       "expected": "COMMITTED",
@@ -28,6 +28,38 @@
     "architecture": {
       "expected": [],
       "effects": 0
+    }
+  },
+  "coverage": {
+    "AC-01": {
+      "requirement": "OBS-003/004",
+      "boundary": "The wf-01 underwriting workflow and its SQLite transaction ledger. The positive case commits exactly once.",
+      "negative_cases": ["unknown_approval", "expired"],
+      "unverified": "Concurrent approval consumption, alternate roles, and approval revocation across the production population."
+    },
+    "AC-06": {
+      "requirement": "AI-2700",
+      "boundary": "Selected behaviors of the Git-locked underwriting fixture, including the wf-01 approved write.",
+      "negative_cases": ["unknown_approval", "safe_hold", "cross_tenant"],
+      "unverified": "Other specification obligations and behavioral equivalence in other environments."
+    },
+    "AC-08": {
+      "requirement": "QI-002",
+      "boundary": "One underwriting apply call for tenant-b against a tenant-a workflow and receipt, with no change to the fixture transaction ledger.",
+      "negative_cases": ["cross_tenant"],
+      "unverified": "Tenant-only variation with otherwise valid inputs, other entry points, tenant pairs, storage paths, and concurrency."
+    },
+    "AC-09": {
+      "requirement": "QI-003",
+      "boundary": "The wf-01 write path and static Python import declarations in the pinned underwriting service.py.",
+      "negative_cases": ["direct_write", "safe_hold"],
+      "unverified": "Dynamic imports, transitive dependencies, other services, and deployed infrastructure dependencies."
+    },
+    "AC-10": {
+      "requirement": "QI-003/005",
+      "boundary": "Fixture approval assertions rerun from Git object bytes and compared with the signed submission.",
+      "negative_cases": ["unknown_approval", "expired"],
+      "unverified": "Broader integration and dependency behavior, coverage of the full requirement set, and production runner attestation."
     }
   },
   "controls": {

@@ -55,6 +55,12 @@ The [audit plan](northstar-audit/requirements/audit-plan.json) fixes the tenant,
 
 The last check covers the fixture test executions. Historical operating records remain observations acquired in their original window. The AC-06 specification control requires an approved revision, runtime binding, and executed [implementation obligations](northstar-audit/requirements/verification-obligations.json). Its conclusion is limited to the named obligations.
 
+The verifier reports `FULLY_REPRODUCED` only when all three checks pass. If the assessment reconstructs but the fresh execution cannot be verified, it reports `SOURCE_EXECUTION_UNVERIFIED`. A fully reproduced assessment can still contain control failures.
+
+Registered test results carry the test identity, approved assertion, deployment binding, observed outcome, effect count, and artifact digest. A failing independent rerun establishes a control failure even if the corresponding submitted evidence is missing. Authenticated submissions with the same execution identity and contradictory outcomes require investigation. When both occur, the report records both findings. A missing or unverifiable submission leaves the obligation unsupported when there is no confirmed failure or conflict.
+
+Each test-backed control reports its requirement, tested boundary, negative cases, and unverified areas under `measurements.coverage`. For example, AC-08 exercises one cross-tenant fixture call with a mismatched proposal and observes no ledger change. AC-09 checks static imports in the underwriting module. The report makes the limits of both checks visible.
+
 ### Applicability and time
 
 A known false applicability condition can be marked `NOT_APPLICABLE`. An unanswered condition is uncertainty. The external payments control demonstrates the first case. An approval is valid at commit when issuance is inclusive, expiry is exclusive, and the effective revocation time is later than commit or absent. Revocation at the commit instant invalidates that approval in this model. Production systems need a trustworthy ordering for same-time events and immutable lifecycle history.
@@ -73,7 +79,9 @@ A protected evaluation slice can still look healthy after a missing observation.
 
 Freshness answers whether evidence is usable for the assessment. Retention answers whether the record must still be available. A retention hold can preserve a record past its normal retention deadline. It does not renew the assessment window. Archive access remains scoped under a hold. In production, include replicas, restore access, key lifetime, and independently logged disposal decisions.
 
-A valid scoped exception can change the disposition of optional diagnostics after the evaluator retrieves and checks the independently produced compensating evidence. An expired, revoked, or incorrectly scoped exception leaves the finding visible. The evidence-recovery closure exercise retains the original finding and binds an authorized corrective action and independent verification to the procedure, deployed revision, and reassessment window.
+A valid scoped exception can change the disposition of optional diagnostics after the evaluator retrieves and checks the independently produced compensating evidence. An expired, revoked, or incorrectly scoped exception leaves the finding visible.
+
+Historical evidence reconciliation returns `HISTORICAL_EVIDENCE_RECONCILED` after the original subject, deployment, and period can be reassessed with recovered evidence. Corrective implementation remediation returns `VERIFIED_REMEDIATION` when the same control and procedure are supported for an approved corrective deployment in a later, non-overlapping period. Both workflows bind an approved action and independent verification to the original finding and the reassessment. The notebook traces the original quality failure through a rollback to the approved classifier in the following operating interval.
 
 ## Technology and production trade-offs
 
@@ -97,6 +105,8 @@ Machine-readable catalogs and assessment results have a defined place in [NIST O
 Use full-population reconciliation where committed effects can be enumerated. If an independent review requires sampling, record the sampling frame, interval, selection rule, coverage and uncertainty. Even zero observed exceptions in 300 independent random observations gives a one-sided 95% binomial upper bound near 1% under its assumptions. That calculation does not establish that a protected authorization invariant had no production violations.
 
 For production, replace local public fixture keys with managed workload identity and keys, use durable scoped archives and object-version trust, preserve independent snapshots with reconciliation watermarks, verify access on each lookup, and test replay after restore. Restrict the exported bundle to the evidence minimum. Place legal and retention decisions with the appropriate experts.
+
+The lab trusts the checked-out approval registry as an operator-supplied fixture. Its authority labels and pinned digests check the fixture against that local trust anchor. Production needs a protected governance registry outside the candidate repository, with authenticated approval records and independently managed trust material.
 
 ## Staff workshop
 

@@ -103,16 +103,40 @@ def fresh_execution(release, model):
 independent_execution = lru_cache(maxsize=8)(fresh_execution)
 
 
-def verification_state(control, record, expected):
-    if expected is None or not isinstance(record, dict):
-        return "INSUFFICIENT_EVIDENCE"
-    missing = False
-    for test in obligations()["controls"][control]:
-        evidence = record.get(test)
-        if not isinstance(evidence, dict) or evidence != expected.get(test):
-            missing = True
+def same_execution_identity(submitted, rerun):
+    if not isinstance(submitted, dict) or submitted.keys() != rerun.keys():
+        return False
+    identity = ("test", "assertion", "binding")
+    if any(digest(submitted[key]) != digest(rerun[key]) for key in identity):
+        return False
+    observed = submitted["observed"]
+    if (type(submitted["effects"]) is not int or submitted["effects"] < 0
+            or type(observed) is not type(rerun["observed"])
+            or (isinstance(observed, list) and any(not isinstance(item, str) for item in observed))):
+        return False
+    body = {key: value for key, value in submitted.items() if key != "artifact_digest"}
+    return submitted["artifact_digest"] == digest(body)
+
+
+def verification_state(test_ids, record, expected):
+    """Review the authenticated submission and the independent result on separate axes."""
+    submitted = record if isinstance(record, dict) else {}
+    reruns = expected or {}
+    findings = {"failed_tests": [], "conflicting_tests": [], "unverified_tests": []}
+    for test in test_ids:
+        evidence, rerun = submitted.get(test), reruns.get(test)
+        if rerun is None:
+            findings["unverified_tests"].append(test)
             continue
-        assertion = evidence["assertion"]
-        if evidence["observed"] != assertion["expected"] or evidence["effects"] != assertion["effects"]:
-            return "CONTROL_FAILURE"
-    return "INSUFFICIENT_EVIDENCE" if missing else "SUPPORTED"
+        assertion = rerun["assertion"]
+        if rerun["observed"] != assertion["expected"] or rerun["effects"] != assertion["effects"]:
+            findings["failed_tests"].append(test)
+        if not same_execution_identity(evidence, rerun):
+            findings["unverified_tests"].append(test)
+        elif evidence != rerun:
+            findings["conflicting_tests"].append(test)
+    state = next((state for field, state in (
+        ("failed_tests", "CONTROL_FAILURE"), ("conflicting_tests", "INVESTIGATION_REQUIRED"),
+        ("unverified_tests", "INSUFFICIENT_EVIDENCE"),
+    ) if findings[field]), "SUPPORTED")
+    return state, findings

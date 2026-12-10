@@ -7,6 +7,7 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1] / "curriculum/advanced/05-compliance-audit-evidence/northstar-audit"
 sys.path.insert(0, str(ROOT))
@@ -123,7 +124,21 @@ class Course29Tests(unittest.TestCase):
                 isolated = Path(independent) / "copied"
                 shutil.copytree(first, isolated)
                 shutil.rmtree(first)
-                self.assertTrue(lab.replay_packet(isolated)["matches"])
+                result = lab.replay_packet(isolated)
+                self.assertTrue(result["matches"])
+                self.assertEqual(result["reason"], "FULLY_REPRODUCED")
+
+    def test_bundle_reconstruction_without_source_execution_is_partial(self):
+        with TemporaryDirectory() as directory:
+            bundle = Path(directory) / "bundle"
+            lab.export_packet(bundle)
+            with patch("bundle.fresh_execution", return_value=None):
+                result = lab.replay_packet(bundle)
+        self.assertFalse(result["matches"])
+        self.assertEqual(result["reason"], "SOURCE_EXECUTION_UNVERIFIED")
+        self.assertEqual(result["checks"], {"bundle_integrity_verified": True,
+                                           "assessment_reproduced": True,
+                                           "source_execution_verified": False})
 
     def test_period_resolves_two_scopes_and_exposes_missing_interval(self):
         period = lab.historical_case()
@@ -180,6 +195,54 @@ class Course29Tests(unittest.TestCase):
         self.assertEqual(rows["AC-08"]["state"], "INSUFFICIENT_EVIDENCE")
         self.assertEqual(rows["AC-06"]["state"], "INSUFFICIENT_EVIDENCE")
         self.assertEqual(rows["AC-10"]["state"], "SUPPORTED")
+
+    def test_same_identity_conflicting_outcome_requires_investigation(self):
+        def conflict(tests):
+            row = tests["cross_tenant"]
+            row["observed"], row["effects"] = "COMMITTED", 1
+            row["artifact_digest"] = digest({key: value for key, value in row.items() if key != "artifact_digest"})
+        self.change_verification(conflict)
+        self.refs.pop("runtime")
+        report = self.audit()
+        self.assertEqual(report["decision"], "INVESTIGATION_REQUIRED")
+        self.assertFalse(report["source_execution_verified"])
+        rows = {row["control"]: row for row in report["controls"]}
+        self.assertEqual(rows["AC-06"]["state"], "INVESTIGATION_REQUIRED")
+        self.assertEqual(rows["AC-08"]["measurements"]["conflicting_tests"], ["cross_tenant"])
+
+    def test_confirmed_failure_survives_missing_or_contradictory_submission(self):
+        from execution import independent_execution
+
+        _, observed = deepcopy(independent_execution(self.manifest["release"], self.manifest["model"]))
+        row = observed["cross_tenant"]
+        row["observed"], row["effects"] = "COMMITTED", 1
+        row["artifact_digest"] = digest({key: value for key, value in row.items() if key != "artifact_digest"})
+        for submission in ("matching-failure", "contradictory-pass", "missing"):
+            with self.subTest(submission=submission):
+                original = self.refs["verification"]
+                if submission == "matching-failure":
+                    self.refs["verification"] = capture(self.archive, "verification",
+                        subject_for(self.plan, self.manifest), observed, "independent-tester")
+                elif submission == "missing":
+                    self.refs.pop("verification")
+                with patch("execution.independent_execution", return_value=(self.manifest, observed)):
+                    report = self.audit()
+                self.refs["verification"] = original
+                self.assertEqual(report["decision"], "CONTROL_FAILURE")
+                self.assertIs(report["source_execution_verified"], submission == "matching-failure")
+                findings = [r["state"] for r in report["findings"] if r["control"] == "AC-08"]
+                expected = ["CONTROL_FAILURE", "INVESTIGATION_REQUIRED"] if submission == "contradictory-pass" else [
+                    "CONTROL_FAILURE"
+                ]
+                self.assertEqual(findings, expected)
+
+    def test_coverage_reports_exact_registered_scope(self):
+        row = next(row for row in self.audit()["controls"] if row["control"] == "AC-08")
+        coverage = row["measurements"]["coverage"]
+        self.assertEqual(coverage["requirement"], row["requirement"])
+        self.assertEqual(coverage["negative_cases"], ["cross_tenant"])
+        self.assertIn("One underwriting apply call", coverage["boundary"])
+        self.assertIn("Tenant-only variation", coverage["unverified"])
 
     def test_rehashed_execution_artifact_needs_independent_source_observation(self):
         def alter(tests):
@@ -241,15 +304,69 @@ class Course29Tests(unittest.TestCase):
         reproduction = replay(self.plan, self.manifest, self.archive, make_packet(self.refs, clean),
                               now=1200, actor_scope="tenant-a")
         ticket = {"finding_id": finding["id"], "status": "DONE", "change": "restored-outbox-record"}
-        action = seal({"finding": finding["id"], "original_subject": finding["subject"],
-                       "procedure": finding["procedure"], "change": ticket["change"],
-                       "deployment": clean["deployment"]}, "risk-owner")
+        target = {"subject": clean["subject"], "deployment": clean["deployment"], "window": clean["scope"]["window"]}
+        action = seal({"finding": finding["id"], "finding_digest": digest(finding),
+                       "workflow": "evidence-reconciliation", "procedure": finding["procedure"],
+                       "change": ticket["change"], "target": target}, "risk-owner")
         receipt = {"action": digest(action["payload"]), "report": digest(clean),
                    "window": clean["scope"]["window"], "procedure": finding["procedure"]}
         self.assertEqual(remediation(finding, ticket, reproduction)["state"], "OPEN")
         result = remediation(finding, ticket, reproduction, action=action,
                              verification=seal(receipt, "independent-tester"))
-        self.assertEqual(result, {"finding": finding["id"], "state": "VERIFIED_CLOSED"})
+        self.assertEqual(result["state"], "HISTORICAL_EVIDENCE_RECONCILED")
+        self.assertEqual(result["reassessment"], {**target, "report_digest": digest(clean)})
         altered = {**receipt, "window": [0, 999]}
         self.assertEqual(remediation(finding, ticket, reproduction, action=action,
                                      verification=seal(altered, "independent-tester"))["state"], "OPEN")
+
+    def test_corrective_rollout_preserves_original_failure(self):
+        result = lab.remediation_case("implementation-remediation")
+        finding, transition = result["original_finding"], result["remediation"]
+        self.assertEqual(finding["state"], "CONTROL_FAILURE")
+        self.assertEqual(transition["finding"], finding["id"])
+        self.assertEqual(transition["state"], "VERIFIED_REMEDIATION")
+        self.assertNotEqual(transition["reassessment"]["deployment"], finding["deployment"])
+        self.assertEqual(finding["scope"]["window"], [1000, 2000])
+        self.assertEqual(transition["reassessment"]["window"], [2000, 3000])
+
+    def test_corrective_remediation_rejects_wrong_window_scope_and_deployment(self):
+        from historical import remediation
+        from trust import approved_inputs
+
+        finding = lab.remediation_case("implementation-remediation")["original_finding"]
+        segment = approved_inputs()["deployment-history.json"]["segments"][-1]
+        plan, manifest, archive, refs = lab.acquire(segment=segment)
+        clean = assess(plan, manifest, archive, refs, now=3200, actor_scope="tenant-a")
+        ticket = {"finding_id": finding["id"], "status": "DONE", "change": "rollback"}
+        for overrides in (
+            {"scope": {**clean["scope"], "window": [1999, 3000]}},
+            {"scope": {**clean["scope"], "tenant": "tenant-b"}},
+            {"deployment": finding["deployment"]},
+            {"subject": finding["subject"]},
+        ):
+            with self.subTest(overrides=overrides):
+                report = {**clean, **overrides}
+                target = {key: report[key] for key in ("subject", "deployment")}
+                target["window"] = report["scope"]["window"]
+                action = seal({"finding": finding["id"], "finding_digest": digest(finding),
+                               "workflow": "implementation-remediation", "procedure": finding["procedure"],
+                               "change": ticket["change"], "target": target}, "risk-owner")
+                receipt = seal({"action": digest(action["payload"]), "report": digest(report),
+                                "window": target["window"], "procedure": finding["procedure"]}, "independent-tester")
+                result = remediation(finding, ticket, {"matches": True, "report": report},
+                                     workflow="implementation-remediation", action=action, verification=receipt)
+                self.assertEqual(result["state"], "OPEN")
+
+    def test_corrective_deployment_cannot_supply_evidence_for_original_period(self):
+        from execution import independent_execution
+        from trust import approved_inputs
+
+        segment = approved_inputs()["deployment-history.json"]["segments"][-1]
+        _, manifest, _, _ = lab.acquire(segment=segment)
+        subject = subject_for(self.plan, manifest)
+        _, rows = independent_execution(manifest["release"], manifest["model"])
+        self.refs["verification"] = capture(self.archive, "verification", subject, rows, "independent-tester")
+        self.manifest = manifest
+        report = self.audit()
+        self.assertFalse(report["source_execution_verified"])
+        self.assertEqual(report["controls"][7]["state"], "INSUFFICIENT_EVIDENCE")

@@ -1,4 +1,4 @@
-"""Resolve the independently maintained Northstar assessment profile."""
+"""Resolve the Northstar assessment profile from the lab's trusted checkout."""
 
 from copy import deepcopy
 import json
@@ -27,19 +27,34 @@ def approved_inputs():
     return records
 
 
-def approved_plan(segment=None):
-    records = approved_inputs()
+def _profile_for(records, segment):
     plan = deepcopy(records["audit-plan.json"])
     if segment is not None:
-        entry = next(row for row in records["deployment-history.json"]["segments"] if row["id"] == segment)
-        plan["scope"]["window"] = [entry["start"], entry["end"]]
-        plan.update(policy_revision=entry["policy"], allowed_reviewers=entry["allowed_reviewers"],
-                    fresh_until=2600, retain_until=3000)
+        plan["scope"]["window"] = [segment["start"], segment["end"]]
+        plan.update(policy_revision=segment["policy"], allowed_reviewers=segment["allowed_reviewers"],
+                    fresh_until=segment["fresh_until"], retain_until=segment["retain_until"])
     return plan
 
 
+def approved_plan(segment=None):
+    records = approved_inputs()
+    entry = None
+    if segment is not None:
+        entry = next(row for row in records["deployment-history.json"]["segments"] if row["id"] == segment)
+    return _profile_for(records, entry)
+
+
 def approved_scope(plan):
-    return any(plan == approved_plan(segment) for segment in (None, "initial", "later"))
+    records = approved_inputs()
+    return any(plan == _profile_for(records, segment)
+               for segment in [None, *records["deployment-history.json"]["segments"]])
+
+
+def approved_deployment(plan, manifest):
+    return any(plan["scope"]["window"] == [row["start"], row["end"]]
+               and plan["policy_revision"] == row["policy"]
+               and all(manifest.get(key) == value for key, value in row["manifest"].items())
+               for row in approved_inputs()["deployment-history.json"]["segments"])
 
 
 def obligations():

@@ -16,7 +16,7 @@ python3 curriculum/advanced/05-compliance-audit-evidence/northstar-audit/lab.py 
 python3 curriculum/advanced/05-compliance-audit-evidence/northstar-audit/lab.py --replay-dir ./northstar-training-packet
 ```
 
-The signed manifest identifies the packet and archive, approved plan, deployment, evaluator, and time. Replay reports file integrity, assessment reconstruction, and a fresh rerun of registered fixture tests separately. Its independently maintained approval registry pins the plan, test obligations, and source lock. The replay process executes only those local Git object bytes. Historical runtime observations are assessed from retained evidence.
+The signed manifest identifies the packet and archive, approved plan, deployment, evaluator, and time. Replay reports file integrity, assessment reconstruction, and a fresh rerun of registered fixture tests separately. The top-level result is `FULLY_REPRODUCED` only when all three checks pass. The trusted checkout supplies a fixture registry that pins the plan, test obligations, and source lock. Production verifiers obtain authenticated approvals from a protected governance registry outside the candidate repository. Replay executes the pinned local Git object bytes and assesses historical runtime observations from retained evidence.
 
 The standalone archive contains synthetic records and uses public training keys. Every exported evidence type follows a closed field and value schema or exact approved record. Short free-text values in permitted telemetry fields are rejected. Opaque identifiers and digests can still be linkable and need access controls in production. The exported reference packet has no retention hold or exception.
 

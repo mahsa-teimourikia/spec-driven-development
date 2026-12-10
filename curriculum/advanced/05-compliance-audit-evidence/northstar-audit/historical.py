@@ -65,25 +65,53 @@ def shift_history(data, start):
     return result
 
 
-def remediation(finding, ticket, reproduction, *, action=None, verification=None):
-    """Preserve the original finding and require separately authorized closure evidence."""
+def remediation(finding, ticket, reproduction, *, workflow="evidence-reconciliation",
+                action=None, verification=None):
+    """Link a trusted replay result to an authorized action and independent receipt."""
     reassessment = reproduction.get("report", {})
     matched = next((row for row in reassessment.get("controls", [])
-                    if row["control"] == finding["control"]), None)
+                    if row["control"] == finding["control"] and row["procedure"] == finding["procedure"]), None)
     approved = action["payload"] if authenticate(action, "risk-owner") else {}
     verified = verification["payload"] if authenticate(verification, "independent-tester") else {}
-    expected_action = {"finding": finding["id"], "original_subject": finding["subject"],
-                       "procedure": finding["procedure"], "change": ticket.get("change"),
-                       "deployment": reassessment.get("deployment")}
+    original_scope = finding["scope"]
+    target_scope = reassessment.get("scope", {})
+    target = {"subject": reassessment.get("subject"), "deployment": reassessment.get("deployment"),
+              "window": target_scope.get("window")}
+    expected_action = {"finding": finding["id"], "finding_digest": digest(finding),
+                       "workflow": workflow, "procedure": finding["procedure"],
+                       "change": ticket.get("change"), "target": target}
     expected_verification = {"action": digest(approved), "report": digest(reassessment),
-                             "window": reassessment.get("scope", {}).get("window"),
+                             "window": target["window"],
                              "procedure": finding["procedure"]}
+    same_scope = ({key: value for key, value in original_scope.items() if key != "window"}
+                  == {key: value for key, value in target_scope.items() if key != "window"})
+    if workflow == "evidence-reconciliation":
+        eligible = (finding["state"] in {"INSUFFICIENT_EVIDENCE", "NOT_ASSESSED"}
+                    and target["subject"] == finding["subject"]
+                    and target["deployment"] == finding["deployment"]
+                    and target["window"] == original_scope["window"])
+        state = "HISTORICAL_EVIDENCE_RECONCILED"
+    elif workflow == "implementation-remediation":
+        window = target["window"]
+        eligible = (finding["state"] == "CONTROL_FAILURE"
+                    and target["subject"] != finding["subject"]
+                    and target["deployment"] != finding["deployment"]
+                    and isinstance(window, list) and len(window) == 2
+                    and all(type(boundary) is int for boundary in window)
+                    and original_scope["window"][1] <= window[0] < window[1])
+        state = "VERIFIED_REMEDIATION"
+    else:
+        eligible = False
+
     closed = (
-        reproduction.get("matches") is True and reassessment.get("source_execution_verified") is True
+        eligible and same_scope and reproduction.get("matches") is True
+        and reassessment.get("source_execution_verified") is True
         and ticket.get("finding_id") == finding["id"] and ticket.get("status") == "DONE"
-        and bool(ticket.get("change")) and bool(expected_action["deployment"])
+        and bool(ticket.get("change")) and all(target.values())
         and approved == expected_action and verified == expected_verification
-        and reassessment.get("subject") == finding["subject"]
         and matched is not None and matched["state"] == "SUPPORTED"
     )
-    return {"finding": finding["id"], "state": "VERIFIED_CLOSED" if closed else "OPEN"}
+    if not closed:
+        return {"finding": finding["id"], "state": "OPEN"}
+    return {"finding": finding["id"], "state": state, "workflow": workflow,
+            "reassessment": {**target, "report_digest": expected_verification["report"]}}

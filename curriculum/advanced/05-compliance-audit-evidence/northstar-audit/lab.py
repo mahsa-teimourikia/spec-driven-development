@@ -8,9 +8,9 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from audit_app import Archive, assess, capture, make_packet, replay, subject_for
+from audit_app import Archive, assess, capture, digest, make_packet, replay, seal, subject_for
 from bundle import evaluator_identity, verify_bundle, write_bundle
-from historical import period_report, shift_history
+from historical import period_report, remediation, shift_history
 
 ROOT = Path(__file__).resolve().parent
 COURSE28 = ROOT.parents[1] / "04-observability-agentic-sdd/northstar-observability"
@@ -124,11 +124,46 @@ def acquire(fault=None, *, segment=None):
 
 def historical_case(*, missing_later=False, later_fault="missing-audit", known_at=2200):
     history = approved_inputs()["deployment-history.json"]
-    first, second = history["segments"]
+    first, second, _ = history["segments"]
     captures = {"initial": acquire("revoked-after", segment=first)}
     if not missing_later:
         captures["later"] = acquire(later_fault, segment=second)
-    return period_report(history, captures, known_at=known_at)
+    # This exercise ends with the second deployment. The remediation example
+    # assesses the later corrective rollout under its own plan and clock.
+    return period_report({**history, "period": [first["start"], second["end"]],
+                          "segments": [first, second]}, captures, known_at=known_at)
+
+
+def remediation_case(workflow):
+    if workflow == "evidence-reconciliation":
+        plan, manifest, archive, complete = acquire()
+        missing = {key: value for key, value in complete.items() if key != "runtime"}
+        args = {"now": 1200, "actor_scope": "tenant-a"}
+        original = assess(plan, manifest, archive, missing, **args)
+        control, change = "AC-02", "restore-retained-outbox-evidence"
+    elif workflow == "implementation-remediation":
+        _, later, corrected = approved_inputs()["deployment-history.json"]["segments"]
+        old_plan, old_manifest, old_archive, old_refs = acquire(segment=later)
+        original = assess(old_plan, old_manifest, old_archive, old_refs, now=2200, actor_scope="tenant-a")
+        plan, manifest, archive, complete = acquire(segment=corrected)
+        args = {"now": 3200, "actor_scope": "tenant-a"}
+        control, change = "AC-03", "roll-back-to-approved-classifier"
+    else:
+        raise ValueError("UNKNOWN_REMEDIATION_WORKFLOW")
+
+    finding = next(row for row in original["findings"] if row["control"] == control)
+    report = assess(plan, manifest, archive, complete, **args)
+    reproduction = replay(plan, manifest, archive, make_packet(complete, report), **args)
+    ticket = {"finding_id": finding["id"], "status": "DONE", "change": change}
+    target = {"subject": report["subject"], "deployment": report["deployment"], "window": report["scope"]["window"]}
+    action = seal({"finding": finding["id"], "finding_digest": digest(finding),
+                   "workflow": workflow, "procedure": finding["procedure"], "change": change,
+                   "target": target}, "risk-owner")
+    verification = seal({"action": digest(action["payload"]), "report": digest(report),
+                         "window": target["window"], "procedure": finding["procedure"]}, "independent-tester")
+    return {"original_finding": finding, "remediation": remediation(
+        finding, ticket, reproduction, workflow=workflow, action=action, verification=verification
+    )}
 
 
 def run(fault=None, *, now=1200, actor_scope="tenant-a"):
@@ -195,7 +230,6 @@ if __name__ == "__main__":
                   replay_packet(arguments.replay_dir) if arguments.replay_dir else reference())
     print(json.dumps(report, indent=2))
     if (not report.get("matches", True)
-            or (arguments.replay_dir and not report["checks"]["source_execution_verified"])
             or report.get("passed") != report.get("total")
             or any(suite["passed"] != suite["total"] for suite in report.get("suites", {}).values())):
         raise SystemExit(1)

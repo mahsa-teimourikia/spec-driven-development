@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 import json
+from subprocess import CalledProcessError
 
 
 KEYS = {issuer: ("course29-public-fixture:" + issuer).encode() for issuer in
@@ -225,7 +226,7 @@ def inspect_runtime(data, subject, plan):
 def assess(plan, manifest, archive, refs, *, now, actor_scope):
     """Use the caller's selection only if it matches an approved assessment profile."""
     from execution import independent_execution, verification_state
-    from trust import approved_inputs, approved_scope, obligations
+    from trust import approved_deployment, approved_inputs, approved_scope, obligations
 
     if not approved_scope(plan):
         return {"decision": "INSUFFICIENT_EVIDENCE", "reason": "UNAPPROVED_PROFILE",
@@ -271,10 +272,18 @@ def assess(plan, manifest, archive, refs, *, now, actor_scope):
             runtime = inspect_runtime(links["runtime"], subject, plan)
         except (KeyError, TypeError, ValueError):
             statuses["runtime"] = "RUNTIME_INPUT_INVALID"
-    approved_execution = independent_execution(manifest.get("release"), manifest.get("model"))
+    in_scope = actor_scope == scope and plan["scope"]["window"][1] <= now < plan["fresh_until"]
+    approved_execution = None
+    if in_scope and approved_deployment(plan, manifest):
+        try:
+            approved_execution = independent_execution(manifest.get("release"), manifest.get("model"))
+        except (OSError, CalledProcessError, ValueError):
+            # A runner or source-lock failure cannot attest the candidate.
+            pass
     exact_sources = approved_execution is not None and approved_execution[0] == manifest
     expected_tests = approved_execution[1] if exact_sources else None
-    registered = obligations()["controls"]
+    registry = obligations()
+    registered = registry["controls"]
     rows = []
     for control in plan["controls"]:
         key = control["id"]
@@ -287,11 +296,12 @@ def assess(plan, manifest, archive, refs, *, now, actor_scope):
         else:
             state, measurements = runtime.get(key, ("INSUFFICIENT_EVIDENCE", {}))
             if key in registered:
-                verification = verification_state(key, links.get("verification"), expected_tests)
-                measurements = {**measurements, "verification": verification, "tests": registered[key]}
-                if key not in runtime or verification == "CONTROL_FAILURE":
+                verification, details = verification_state(registered[key], links.get("verification"), expected_tests)
+                measurements = {**measurements, "verification": verification, "tests": registered[key],
+                                **details, "coverage": registry["coverage"][key]}
+                if key not in runtime or state == "SUPPORTED" or verification == "CONTROL_FAILURE":
                     state = verification
-                elif state == "SUPPORTED":
+                elif verification == "INVESTIGATION_REQUIRED" and state != "CONTROL_FAILURE":
                     state = verification
             if key == "AC-12":
                 review = links.get("human_review", {})
@@ -332,15 +342,24 @@ def assess(plan, manifest, archive, refs, *, now, actor_scope):
                 "SUPPORTED_WITH_EXCEPTION"]
     decision = next((state for state in priority if state in states), "SUPPORTED_WITHIN_SCOPE")
     resolved_refs = {kind: refs[kind] for kind, status in statuses.items() if status == "RESOLVED"}
-    findings = [{"id": digest([subject, row["control"], row["state"]]), "control": row["control"],
-                 "subject": digest(subject),
-                 "procedure": row["procedure"], "state": row["state"], "owner": row["owner"],
-                 "severity": row["severity"]} for row in rows if row["state"] not in {"SUPPORTED", "NOT_APPLICABLE"}]
+    findings = []
+    for row in rows:
+        if row["state"] in {"SUPPORTED", "NOT_APPLICABLE"}:
+            continue
+        finding = {"id": digest([subject, row["control"], row["state"]]), "control": row["control"],
+                   "subject": digest(subject), "scope": subject["scope"], "deployment": subject["deployment"],
+                   "procedure": row["procedure"], "state": row["state"], "owner": row["owner"],
+                   "severity": row["severity"]}
+        findings.append(finding)
+        if row["measurements"].get("conflicting_tests") and row["state"] != "INVESTIGATION_REQUIRED":
+            findings.append({**finding, "id": digest([subject, row["control"], "INVESTIGATION_REQUIRED"]),
+                             "state": "INVESTIGATION_REQUIRED"})
+    source_execution_verified = expected_tests is not None and (
+        digest(links.get("verification")) == digest(expected_tests)
+    )
     return {"decision": decision, "scope": subject["scope"], "subject": digest(subject), "controls": rows,
             "findings": findings,
-            "deployment": subject["deployment"], "source_execution_verified": bool(
-                exact_sources and links.get("verification") == expected_tests
-            ),
+            "deployment": subject["deployment"], "source_execution_verified": source_execution_verified,
             "evidence_status": statuses, "resolved_references": resolved_refs,
             "certification_granted": False, "release_authorized": False}
 

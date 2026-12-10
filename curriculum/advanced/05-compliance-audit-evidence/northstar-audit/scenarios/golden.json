@@ -165,7 +165,7 @@
     "expected": true,
     "field": "copy",
     "reason_path": "reason",
-    "reason": "REPRODUCED"
+    "reason": "FULLY_REPRODUCED"
   },
   {
     "id": "result-rewritten",
