@@ -1,0 +1,14 @@
+{
+  "scope":"AUDIT-2800",
+  "decisions":{
+    "scope":"Use the protected plan's tenant, deployment and half-open observation window.",
+    "approval_as_of":"Validate against commit time. A later revocation does not invalidate the earlier authorization.",
+    "missing_event":"Require recollection or reconciliation. Keep the committed denominator and issue insufficient evidence.",
+    "optional_exception":"Verify issuer, subject, control, expiry and mitigation. It cannot clear the missing mandatory event.",
+    "retention":"Keep original evidence when a verified scoped hold applies and record disposal independently.",
+    "authority":"Route the scoped assessment to the control and risk owners. A report grants no release or certification permission.",
+    "period_boundary":"Keep each deployment and effective policy interval identifiable and preserve the missing interval as insufficient evidence.",
+    "closure":"Assign the finding to Evidence Operations. Require replay of a separately verified reassessment for the same historical subject before closure.",
+    "executive_summary":"Report the critical approval and protected evaluation failures and the incomplete audit population separately. Describe which corrective actions still need authority."
+  }
+}

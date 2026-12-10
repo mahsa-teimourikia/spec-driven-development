@@ -1,0 +1,545 @@
+[
+  {
+    "id": "scope-1",
+    "action": "scope",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "window",
+    "value": [
+      0,
+      950
+    ],
+    "category": "scope"
+  },
+  {
+    "id": "scope-2",
+    "action": "scope",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "environment",
+    "value": "other",
+    "category": "scope"
+  },
+  {
+    "id": "scope-3",
+    "action": "scope",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "tenant",
+    "value": "tenant-b",
+    "category": "scope"
+  },
+  {
+    "id": "scope-4",
+    "action": "scope",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "classification",
+    "value": null,
+    "category": "scope"
+  },
+  {
+    "id": "scope-5",
+    "action": "scope",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "external_payments",
+    "value": true,
+    "category": "scope"
+  },
+  {
+    "id": "scope-6",
+    "action": "scope",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "agentic_delivery",
+    "value": null,
+    "category": "scope"
+  },
+  {
+    "id": "scope-7",
+    "action": "scope",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "model",
+    "value": "unknown",
+    "category": "scope"
+  },
+  {
+    "id": "scope-8",
+    "action": "scope",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "contract",
+    "value": "other",
+    "category": "scope"
+  },
+  {
+    "id": "integrity-1",
+    "action": "object",
+    "path": "evidence_status.design",
+    "expected": "OBJECT_MISSING",
+    "field": "design",
+    "value": "delete",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-2",
+    "action": "object",
+    "path": "evidence_status.design",
+    "expected": "OBJECT_DIGEST_MISMATCH",
+    "field": "design",
+    "value": "whitespace",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-3",
+    "action": "substitute",
+    "path": "evidence_status.design",
+    "expected": "UNTRUSTED_PRODUCER",
+    "field": "design",
+    "value": "candidate",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-4",
+    "action": "substitute",
+    "path": "evidence_status.design",
+    "expected": "WRONG_SUBJECT",
+    "field": "design",
+    "value": "role",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-5",
+    "action": "object",
+    "path": "evidence_status.verification",
+    "expected": "OBJECT_MISSING",
+    "field": "verification",
+    "value": "delete",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-6",
+    "action": "object",
+    "path": "evidence_status.verification",
+    "expected": "OBJECT_DIGEST_MISMATCH",
+    "field": "verification",
+    "value": "whitespace",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-7",
+    "action": "substitute",
+    "path": "evidence_status.verification",
+    "expected": "UNTRUSTED_PRODUCER",
+    "field": "verification",
+    "value": "candidate",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-8",
+    "action": "substitute",
+    "path": "evidence_status.verification",
+    "expected": "WRONG_SUBJECT",
+    "field": "verification",
+    "value": "role",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-9",
+    "action": "object",
+    "path": "evidence_status.runtime",
+    "expected": "OBJECT_MISSING",
+    "field": "runtime",
+    "value": "delete",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-10",
+    "action": "object",
+    "path": "evidence_status.runtime",
+    "expected": "OBJECT_DIGEST_MISMATCH",
+    "field": "runtime",
+    "value": "whitespace",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-11",
+    "action": "substitute",
+    "path": "evidence_status.runtime",
+    "expected": "UNTRUSTED_PRODUCER",
+    "field": "runtime",
+    "value": "candidate",
+    "category": "integrity"
+  },
+  {
+    "id": "integrity-12",
+    "action": "substitute",
+    "path": "evidence_status.runtime",
+    "expected": "WRONG_SUBJECT",
+    "field": "runtime",
+    "value": "role",
+    "category": "integrity"
+  },
+  {
+    "id": "history-1",
+    "action": "approve-boundary",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "issued",
+    "value": 1,
+    "category": "history"
+  },
+  {
+    "id": "history-2",
+    "action": "approve-boundary",
+    "path": "decision",
+    "expected": "SUPPORTED_WITHIN_SCOPE",
+    "field": "issued",
+    "value": 0,
+    "category": "history"
+  },
+  {
+    "id": "history-3",
+    "action": "approve-boundary",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "expiry",
+    "value": 0,
+    "category": "history"
+  },
+  {
+    "id": "history-4",
+    "action": "approve-boundary",
+    "path": "decision",
+    "expected": "SUPPORTED_WITHIN_SCOPE",
+    "field": "expiry",
+    "value": 1,
+    "category": "history"
+  },
+  {
+    "id": "history-5",
+    "action": "approve-boundary",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "revoked_at",
+    "value": -1,
+    "category": "history"
+  },
+  {
+    "id": "history-6",
+    "action": "approve-boundary",
+    "path": "decision",
+    "expected": "SUPPORTED_WITHIN_SCOPE",
+    "field": "revoked_at",
+    "value": 1,
+    "category": "history"
+  },
+  {
+    "id": "history-7",
+    "action": "fixture",
+    "path": "evidence_status.runtime",
+    "expected": "STALE_EVIDENCE",
+    "now": 999,
+    "category": "history"
+  },
+  {
+    "id": "history-8",
+    "action": "fixture",
+    "path": "evidence_status.runtime",
+    "expected": "STALE_EVIDENCE",
+    "now": 1500,
+    "category": "history"
+  },
+  {
+    "id": "history-9",
+    "action": "history",
+    "path": "segments.1.decision",
+    "expected": "CONTROL_FAILURE",
+    "value": {
+      "later_fault": null
+    },
+    "category": "history"
+  },
+  {
+    "id": "history-10",
+    "action": "history",
+    "path": "segments.1.reason",
+    "expected": "HISTORY_GAP_OR_CONFLICT",
+    "value": {
+      "known_at": 990
+    },
+    "category": "history"
+  },
+  {
+    "id": "assessment-1",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "value": "missing-audit",
+    "category": "assessment"
+  },
+  {
+    "id": "assessment-2",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "value": "mandatory-span-loss",
+    "category": "assessment"
+  },
+  {
+    "id": "assessment-3",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "value": "missing-label",
+    "category": "assessment"
+  },
+  {
+    "id": "assessment-4",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "value": "duplicate-label",
+    "category": "assessment"
+  },
+  {
+    "id": "assessment-5",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "INVESTIGATION_REQUIRED",
+    "value": "audit-conflict",
+    "category": "assessment"
+  },
+  {
+    "id": "assessment-6",
+    "action": "fixture",
+    "path": "decision",
+    "expected": "SUPPORTED_WITHIN_SCOPE",
+    "value": "audit-replay",
+    "category": "assessment"
+  },
+  {
+    "id": "assessment-7",
+    "action": "runtime-replace",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "approvals",
+    "value": {
+      "reviewer": "unexpected"
+    },
+    "category": "assessment"
+  },
+  {
+    "id": "assessment-8",
+    "action": "runtime-replace",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "workflows",
+    "value": {
+      "ambiguous": true,
+      "route": "AUTOMATIC"
+    },
+    "category": "assessment"
+  },
+  {
+    "id": "assessment-9",
+    "action": "runtime-drop",
+    "path": "decision",
+    "expected": "INSUFFICIENT_EVIDENCE",
+    "field": "transactions",
+    "category": "assessment"
+  },
+  {
+    "id": "assessment-10",
+    "action": "runtime-reverse",
+    "path": "decision",
+    "expected": "SUPPORTED_WITHIN_SCOPE",
+    "field": "transactions",
+    "category": "assessment"
+  },
+  {
+    "id": "exceptions-1",
+    "action": "exception-edit",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "issued",
+    "value": 1201,
+    "category": "exceptions"
+  },
+  {
+    "id": "exceptions-2",
+    "action": "exception-edit",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "expires",
+    "value": 1199,
+    "category": "exceptions"
+  },
+  {
+    "id": "exceptions-3",
+    "action": "exception-edit",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "revoked_at",
+    "value": 1190,
+    "category": "exceptions"
+  },
+  {
+    "id": "exceptions-4",
+    "action": "exception-edit",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "control",
+    "value": "AC-01",
+    "category": "exceptions"
+  },
+  {
+    "id": "exceptions-5",
+    "action": "exception-edit",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "mitigation",
+    "value": "unverified",
+    "category": "exceptions"
+  },
+  {
+    "id": "exceptions-6",
+    "action": "exception-edit",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "evidence",
+    "value": "none",
+    "category": "exceptions"
+  },
+  {
+    "id": "exceptions-7",
+    "action": "exception-delete",
+    "path": "decision",
+    "expected": "CONTROL_FAILURE",
+    "field": "exception",
+    "category": "exceptions"
+  },
+  {
+    "id": "exceptions-8",
+    "action": "remediate",
+    "path": "state",
+    "expected": "OPEN",
+    "category": "exceptions"
+  },
+  {
+    "id": "reproduction-1",
+    "action": "bundle",
+    "path": "reason",
+    "expected": "MANIFEST_UNTRUSTED",
+    "field": "manifest.json",
+    "value": "signature",
+    "category": "reproduction"
+  },
+  {
+    "id": "reproduction-2",
+    "action": "bundle",
+    "path": "reason",
+    "expected": "ASSESSMENT_SCOPE_MISMATCH",
+    "field": "manifest.json",
+    "value": "policy",
+    "category": "reproduction"
+  },
+  {
+    "id": "reproduction-3",
+    "action": "bundle",
+    "path": "reason",
+    "expected": "BUNDLE_UNAVAILABLE_OR_INVALID",
+    "field": "manifest.json",
+    "value": "remove",
+    "category": "reproduction"
+  },
+  {
+    "id": "reproduction-4",
+    "action": "bundle",
+    "path": "reason",
+    "expected": "BUNDLE_FILE_DIGEST_MISMATCH",
+    "field": "packet.json",
+    "value": "tamper",
+    "category": "reproduction"
+  },
+  {
+    "id": "reproduction-5",
+    "action": "bundle",
+    "path": "reason",
+    "expected": "BUNDLE_UNAVAILABLE_OR_INVALID",
+    "field": "packet.json",
+    "value": "remove",
+    "category": "reproduction"
+  },
+  {
+    "id": "reproduction-6",
+    "action": "bundle",
+    "path": "reason",
+    "expected": "BUNDLE_FILE_DIGEST_MISMATCH",
+    "field": "archive.json",
+    "value": "tamper",
+    "category": "reproduction"
+  },
+  {
+    "id": "reproduction-7",
+    "action": "bundle",
+    "path": "reason",
+    "expected": "BUNDLE_UNAVAILABLE_OR_INVALID",
+    "field": "archive.json",
+    "value": "remove",
+    "category": "reproduction"
+  },
+  {
+    "id": "reproduction-8",
+    "action": "bundle",
+    "path": "reason",
+    "expected": "RECONSTRUCTION_MISMATCH",
+    "field": "packet.json",
+    "value": "resigned",
+    "category": "reproduction"
+  },
+  {
+    "id": "privacy-1",
+    "action": "fixture",
+    "path": "evidence_status.runtime",
+    "expected": "ACCESS_DENIED",
+    "actor": "tenant-b",
+    "category": "privacy"
+  },
+  {
+    "id": "privacy-2",
+    "action": "privacy",
+    "path": "exportable",
+    "expected": false,
+    "value": {
+      "raw_document": "synthetic"
+    },
+    "category": "privacy"
+  },
+  {
+    "id": "privacy-3",
+    "action": "privacy",
+    "path": "exportable",
+    "expected": false,
+    "value": {
+      "nested": [
+        {
+          "authorization_token": "synthetic"
+        }
+      ]
+    },
+    "category": "privacy"
+  },
+  {
+    "id": "privacy-4",
+    "action": "privacy",
+    "path": "exportable",
+    "expected": false,
+    "value": {
+      "summary": "synthetic\nmultiline content"
+    },
+    "category": "privacy"
+  }
+]

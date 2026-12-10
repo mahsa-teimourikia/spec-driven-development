@@ -1434,6 +1434,43 @@ const course28 = {
   }
 };
 
+const COURSE29 = 'curriculum/advanced/05-compliance-audit-evidence';
+const AUDIT29 = COURSE29 + '/northstar-audit';
+const course29 = {
+  id: 'c29', course: 29, level: 'advanced', part: 'V · Enterprise controls', status: 'available',
+  title: 'Compliance Engineering and Reproducible Audit Evidence for Agentic SDD',
+  summary: 'Reconstruct a scoped audit from retained Northstar evidence, including approval at commit, required event populations, and exception boundaries.',
+  outcomes: [
+    'Map obligations and control owners to independent design, test, and operating evidence.',
+    'Distinguish confirmed failures, missing proof, and conflicting observations.',
+    'Recompute an audit from retrievable, content-addressed evidence objects.',
+    'Keep freshness, retention holds, scoped access, and risk acceptance separate.'
+  ],
+  readme: REPO + '/blob/main/' + COURSE29 + '/README.md',
+  notebook: REPO + '/blob/main/' + AUDIT29 + '/compliance_audit.ipynb',
+  lab: REPO + '/blob/main/' + AUDIT29 + '/lab.py',
+  repoFixture: REPO + '/tree/main/' + AUDIT29,
+  run: 'python3 ' + AUDIT29 + '/lab.py',
+  labs: [{
+    title: 'Replay a Northstar audit',
+    description: 'Run 20 golden scenarios and 60 adversarial cases, then reconstruct a signed assessment from original evidence objects.',
+    command: 'python3 ' + AUDIT29 + '/lab.py',
+    links: [['Guided notebook', REPO + '/blob/main/' + AUDIT29 + '/compliance_audit.ipynb'],
+            ['Staff workshop', REPO + '/blob/main/' + AUDIT29 + '/workshop/starter.json']]
+  }],
+  references: [
+    ['NIST SP 800-53A', 'https://csrc.nist.gov/pubs/sp/800/53/a/r5/final'],
+    ['NIST OSCAL', 'https://pages.nist.gov/OSCAL/'],
+    ['NIST AI RMF', 'https://www.nist.gov/itl/ai-risk-management-framework']
+  ],
+  checkpoint: {
+    question: 'A signed receipt reports complete coverage but the referenced ledger snapshot is unavailable. What can the assessor conclude?',
+    options: ['The claim lacks independently retrievable evidence.', 'The signature establishes coverage.', 'Reduce the expected population.'],
+    answer: 0,
+    explanation: 'Authenticate the producer, then independently resolve the underlying records and recompute coverage.'
+  }
+};
+
 function planned(course, level, part, title, summary) {
   return {
     id: `c${String(course).padStart(2, '0')}`, course, level, part,
@@ -1473,7 +1510,7 @@ const LESSONS = [
   course26,
   course27,
   course28,
-  planned(29, 'advanced', 'V · Enterprise controls', 'Compliance', 'Map obligations to controls, evidence, retention, approvals, and audit narratives.'),
+  course29,
   planned(30, 'advanced', 'V · Enterprise controls', 'Supply-chain controls', 'Constrain dependencies, provenance, builds, artifacts, and deployment authority.'),
   planned(31, 'advanced', 'V · Enterprise controls', 'CI/CD enforcement', 'Turn policy and evidence requirements into automated delivery gates.'),
   planned(32, 'advanced', 'VI · Advanced agentic SDD', 'Agent context engineering', 'Assemble relevant, authoritative, minimal context for reliable agent decisions.'),

@@ -1,0 +1,74 @@
+[
+  {
+    "control": "AC-01",
+    "procedure": "AP-01",
+    "obligation": "OBS-003/004",
+    "owner": "Underwriting Risk"
+  },
+  {
+    "control": "AC-02",
+    "procedure": "AP-02",
+    "obligation": "OBS-001/008",
+    "owner": "Evidence Operations"
+  },
+  {
+    "control": "AC-03",
+    "procedure": "AP-03",
+    "obligation": "OBS-002/009",
+    "owner": "AI Quality"
+  },
+  {
+    "control": "AC-04",
+    "procedure": "AP-04",
+    "obligation": "OBS-001 diagnostic policy",
+    "owner": "Platform Reliability"
+  },
+  {
+    "control": "AC-05",
+    "procedure": "AP-05",
+    "obligation": "Payment plan",
+    "owner": "Payments Risk"
+  },
+  {
+    "control": "AC-06",
+    "procedure": "AP-06",
+    "obligation": "AI-2700",
+    "owner": "Product Governance"
+  },
+  {
+    "control": "AC-07",
+    "procedure": "AP-07",
+    "obligation": "OBS-006",
+    "owner": "Agent Platform"
+  },
+  {
+    "control": "AC-08",
+    "procedure": "AP-08",
+    "obligation": "QI-002",
+    "owner": "Security Engineering"
+  },
+  {
+    "control": "AC-09",
+    "procedure": "AP-09",
+    "obligation": "QI-003",
+    "owner": "Enterprise Architecture"
+  },
+  {
+    "control": "AC-10",
+    "procedure": "AP-10",
+    "obligation": "QI-003/005",
+    "owner": "Quality Engineering"
+  },
+  {
+    "control": "AC-11",
+    "procedure": "AP-11",
+    "obligation": "OBS-002/005/009",
+    "owner": "Release and Privacy Engineering"
+  },
+  {
+    "control": "AC-12",
+    "procedure": "AP-12",
+    "obligation": "AUDIT-2800 case management",
+    "owner": "Compliance Operations"
+  }
+]

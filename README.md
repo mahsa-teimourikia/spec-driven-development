@@ -405,9 +405,13 @@ Course 27 turns testing activity into independently verifiable, specification-tr
 
 [Course 28](./curriculum/advanced/04-observability-agentic-sdd/README.md) connects approved specifications to runtime behavior through correlated traces, protected audit reconciliation, explicit SLO populations, and deployment-bound receipts. Run the [AI-2700 notebook](curriculum/advanced/04-observability-agentic-sdd/northstar-observability/observability.ipynb) and complete the [staff workshop](curriculum/advanced/04-observability-agentic-sdd/northstar-observability/README.md#staff-workshop).
 
+## Course 29 outcome
+
+[Course 29](curriculum/advanced/05-compliance-audit-evidence/README.md) turns runtime observations into a reproducible audit package. Learners reconstruct approval validity at commit, reconcile mandatory evidence populations, and explain retention and exception boundaries using the [Northstar notebook](curriculum/advanced/05-compliance-audit-evidence/northstar-audit/compliance_audit.ipynb).
+
 ## Run locally
 
-The core labs in Courses 01–28 are credential-free and use the Python standard library. Courses 20–22 and 26–28 also use Git. Courses 27–28 use SQLite. Course 28 includes a separate optional local observability stack.
+The core labs in Courses 01–29 are credential-free and use the Python standard library. Courses 20–22 and 26–29 also use Git. Courses 27–29 use SQLite. Course 28 includes a separate optional local observability stack.
 
 ```bash
 python3 curriculum/beginner/01-why-agentic-coding-changes-pdlc/lab.py

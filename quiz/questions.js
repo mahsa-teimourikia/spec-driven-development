@@ -2665,5 +2665,40 @@ const QUESTIONS = [
     options: ["Reassess applicability and collect evidence for the new deployment","Reuse the receipt unchanged","Trust the rollout dashboard","Change only the displayed version label"],
     answer: 0,
     explanation: "Receipt authenticity and applicability are separate checks."
+  },
+  {
+    category: 'Course 29 replay',
+    question: "What does an authenticated audit summary still need?",
+    options: ["Retrievable scoped evidence and independent reconstruction","A prettier dashboard","A later timestamp","Another copy of the report"],
+    answer: 0,
+    explanation: "A signature authenticates bytes and signer. Resolve and verify the supporting evidence."
+  },
+  {
+    category: 'Course 29 approval history',
+    question: "An approval was revoked after an authorized transaction committed. Which time governs the historical approval check?",
+    options: ["Commit time, using effective lifecycle timestamps","Audit time","Report export time","The date the approval was last read"],
+    answer: 0,
+    explanation: "Historical verification checks authority at the moment of the effect."
+  },
+  {
+    category: 'Course 29 retention',
+    question: "What does a valid evidence hold extend?",
+    options: ["Retention for the scoped evidence object","Audit freshness","Another tenant's access","The approval's original validity"],
+    answer: 0,
+    explanation: "Holding evidence preserves availability while access and assessment rules remain separate."
+  },
+  {
+    category: 'Course 29 applicability',
+    question: "The applicability of a required control is unknown. How should the assessment treat it?",
+    options: ["As insufficient evidence pending clarification","As out of scope","As supported","As an approved exception"],
+    answer: 0,
+    explanation: "An unknown applicability decision cannot remove a control from the population."
+  },
+  {
+    category: 'Course 29 exceptions',
+    question: "An optional diagnostics exception is valid but a mandatory correlation event is missing. What remains?",
+    options: ["Insufficient mandatory evidence","A supported audit","An expired audit hold","A permitted waiver of the approval control"],
+    answer: 0,
+    explanation: "Exceptions cannot expand beyond their approved control and scope."
   }
 ];
